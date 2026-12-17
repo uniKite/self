@@ -1,0 +1,9 @@
+{
+  "name": "sklab-sallen-key-sim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "《电子技术课程设计》作业4：二阶 Sallen-Key 有源低通滤波器交互仿真实验台（纯静态、域名锁定）",
+  "scripts": {
+    "test": "node tests/model.test.cjs"
+  }
+}

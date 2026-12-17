@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#08141f">
+  <meta name="description" content="《电子技术课程设计》作业4：二阶 Sallen-Key 有源低通滤波器的网页版交互式动态仿真实验台，支持实时调参、示波器、Bode 图与七点自动扫频测试。">
+  <meta name="robots" content="noindex, nofollow">
+  <title>SK·LAB | 二阶 Sallen-Key 有源低通滤波器 · 交互仿真实验台</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <style>
+    /* 域名守卫关键样式：内联，保证任何情况下都能立即隐藏实验台。 */
+    #domainGate { display: none; }
+    html.domain-denied { background: #06111d; }
+    html.domain-denied body { overflow: hidden; }
+    html.domain-denied #app { display: none !important; }
+    html.domain-denied #domainGate {
+      display: flex !important; position: fixed; inset: 0; z-index: 9999;
+      align-items: center; justify-content: center; padding: 24px;
+      background:
+        radial-gradient(900px 520px at 78% 18%, rgba(224, 122, 47, 0.18), transparent 62%),
+        radial-gradient(820px 560px at 14% 82%, rgba(31, 157, 148, 0.18), transparent 60%),
+        linear-gradient(155deg, #071523 0%, #08141f 45%, #040b14 100%);
+      color: #f6f1e7;
+      font-family: "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    #domainGate .gate-card {
+      width: min(640px, 100%); padding: clamp(28px, 5vw, 52px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 24px;
+      background: rgba(8, 20, 33, 0.86); box-shadow: 0 34px 90px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+    }
+    #domainGate .gate-brand {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 32px;
+      color: #f6f1e7; font: 700 14px/1 ui-monospace, "DejaVu Sans Mono", Consolas, monospace;
+      letter-spacing: 0.14em;
+    }
+    #domainGate .gate-brand b {
+      display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+      background: #f2a541; color: #08141f; font-size: 20px; font-weight: 800; letter-spacing: 0;
+    }
+    #domainGate .gate-brand span { color: #8fa8be; font-weight: 500; letter-spacing: 0.08em; }
+    #domainGate .gate-code {
+      margin: 0 0 14px; color: #ffb454; font: 600 12px/1.4 ui-monospace, "DejaVu Sans Mono", Consolas, monospace;
+      letter-spacing: 0.12em;
+    }
+    #domainGate h1 {
+      margin: 0 0 18px; font-size: clamp(28px, 4.6vw, 44px); line-height: 1.18; letter-spacing: -0.02em;
+      font-weight: 800; color: #fffaf0;
+    }
+    #domainGate h1 em { font-family: Georgia, "Times New Roman", serif; font-weight: 600; color: #ffc06a; }
+    #domainGate .gate-desc { margin: 0 0 26px; color: #c2d1df; font-size: 15px; line-height: 1.85; }
+    #domainGate .gate-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 26px; padding: 14px 16px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.035);
+      color: #8fa8be; font-size: 12px;
+    }
+    #domainGate .gate-row code { color: #ffd79f; font: 600 13px/1.4 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; word-break: break-all; text-align: right; }
+    #domainGate .gate-small { margin: 0 0 24px; color: #8499ad; font-size: 12.5px; line-height: 1.8; }
+    #domainGate .gate-link {
+      display: inline-flex; align-items: center; gap: 9px; padding: 12px 18px; border-radius: 999px;
+      background: #f6f1e7; color: #08141f; font-size: 13.5px; font-weight: 700; text-decoration: none;
+    }
+    #domainGate .gate-link:hover { background: #ffc06a; }
+  </style>
+  <!-- DOMAIN_GUARD_START -->
+  <script>
+    (function () {
+      var host = '';
+      var hostOk = false;
+      var frameOk = true;
+      try {
+        host = (window.location.hostname || '').toLowerCase().replace(/\.$/, '');
+        hostOk = host === 'pangxu.net';
+      } catch (err) { hostOk = false; }
+      try { frameOk = window.top === window.self; } catch (err2) { frameOk = false; }
+      if (hostOk && frameOk) {
+        window.__SKLAB_DOMAIN_OK__ = true;
+        return;
+      }
+      window.__SKLAB_DOMAIN_REASON__ = hostOk ? 'frame' : 'host';
+      document.documentElement.classList.add('domain-denied');
+      function paintGate() {
+        var hostEl = document.getElementById('gateHost');
+        if (hostEl) { hostEl.textContent = host || 'file://'; }
+        var descEl = document.getElementById('gateDesc');
+        if (descEl) {
+          descEl.textContent = hostOk
+            ? '检测到页面被嵌入其他站点运行。为防止内容被复制或盗链，实验台已停止加载。'
+            : '当前访问域名不在授权范围内，电路仿真与交互脚本已停止运行。请通过官方域名访问。';
+        }
+        document.title = '访问受限 · SK·LAB 交互实验台';
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', paintGate);
+      } else {
+        paintGate();
+      }
+    })();
+  </script>
+  <!-- DOMAIN_GUARD_END -->
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <div id="domainGate" role="alert" aria-live="assertive">
+    <div class="gate-card">
+      <div class="gate-brand"><b>∿</b> SK·LAB <span>/ ACCESS CONTROL</span></div>
+      <p class="gate-code">ERR_DOMAIN_NOT_ALLOWED</p>
+      <h1>此实验台只在<br><em>pangxu.net</em> 运行</h1>
+      <p class="gate-desc" id="gateDesc">当前访问域名不在授权范围内，电路仿真与交互脚本已停止运行。请通过官方域名访问。</p>
+      <div class="gate-row"><span>当前访问域名</span><code id="gateHost">—</code></div>
+      <p class="gate-small">本页面是《电子技术课程设计》作业4 的交互仿真实验台，仅在授权域名下初始化。请通过下方官方地址访问。</p>
+      <a class="gate-link" id="gateOfficial" href="https://pangxu.net/" target="_top" rel="noopener">前往官方域名 pangxu.net <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+
+  <div id="app" class="app">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="SK·LAB 回到顶部">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="40" height="40" role="presentation">
+              <rect x="1" y="1" width="38" height="38" rx="11" fill="#f2a541"></rect>
+              <path d="M8 22 C 12 10, 16 10, 20 20 S 28 30, 32 18" fill="none" stroke="#08141f" stroke-width="3.2" stroke-linecap="round"></path>
+              <circle cx="32" cy="18" r="2.7" fill="#08141f"></circle>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>SK·LAB</strong>
+            <small>电子技术课程设计 · 交互仿真</small>
+          </span>
+        </a>
+        <nav class="site-nav" aria-label="页面导航">
+          <a href="#workbench">实验台</a>
+          <a href="#response">频率特性</a>
+          <a href="#test">调参测试</a>
+          <a href="#report">实验档案</a>
+        </nav>
+        <div class="domain-badge" title="本页面仅授权在 pangxu.net 运行">
+          <span class="domain-dot" aria-hidden="true"></span>
+          <span>pangxu.net</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ============================================================
+           首屏
+           ============================================================ -->
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" role="presentation">
+            <defs>
+              <pattern id="heroDots" width="38" height="38" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="1" fill="rgba(190, 216, 240, 0.15)"></circle>
+              </pattern>
+              <linearGradient id="heroFade" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#38b2a8" stop-opacity="0.26"></stop>
+                <stop offset="1" stop-color="#f2a541" stop-opacity="0.04"></stop>
+              </linearGradient>
+              <radialGradient id="heroHalo" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#2fb3a6" stop-opacity="0.34"></stop>
+                <stop offset="1" stop-color="#2fb3a6" stop-opacity="0"></stop>
+              </radialGradient>
+              <linearGradient id="heroWave" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#6aa9ff" stop-opacity="0.10"></stop>
+                <stop offset="0.45" stop-color="#78d8ce" stop-opacity="0.48"></stop>
+                <stop offset="1" stop-color="#f2a541" stop-opacity="0.66"></stop>
+              </linearGradient>
+            </defs>
+            <rect width="1440" height="760" fill="url(#heroDots)"></rect>
+            <circle cx="1150" cy="330" r="390" fill="url(#heroHalo)"></circle>
+            <g opacity="0.62">
+              <path d="M760 548 H1460" stroke="rgba(207, 228, 248, 0.14)" stroke-width="1"></path>
+              <path d="M760 430 H1460" stroke="rgba(207, 228, 248, 0.09)" stroke-width="1" stroke-dasharray="4 7"></path>
+              <path d="M760 312 H1460" stroke="rgba(207, 228, 248, 0.09)" stroke-width="1" stroke-dasharray="4 7"></path>
+              <path d="M820 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
+              <path d="M985 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
+              <path d="M1150 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
+              <path d="M1315 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
+            </g>
+            <path d="M-80 528 C 150 378, 306 664, 528 528 S 834 392, 1080 528 S 1380 640, 1560 478" fill="none" stroke="url(#heroWave)" stroke-width="2.2" stroke-linecap="round"></path>
+            <path d="M-80 560 C 160 438, 304 610, 528 560 S 842 498, 1080 560 S 1380 622, 1560 538" fill="none" stroke="rgba(242, 165, 65, 0.28)" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="2 8"></path>
+            <g transform="translate(1020 228)" fill="none" stroke="url(#heroFade)" stroke-width="1.3">
+              <circle cx="0" cy="0" r="42"></circle>
+              <circle cx="0" cy="0" r="84" opacity="0.7"></circle>
+              <circle cx="0" cy="0" r="126" opacity="0.42"></circle>
+              <path d="M-178 0 H178 M0 -178 V178" opacity="0.55"></path>
+            </g>
+            <g fill="#d6e8f7" opacity="0.5" font-family="ui-monospace, Consolas, monospace" font-size="11">
+              <text x="1150" y="602">f₀</text>
+              <text x="818" y="602">0.1 f₀</text>
+              <text x="1372" y="602">10 f₀</text>
+            </g>
+          </svg>
+        </div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-pill">实验 04</span><span>模拟电子技术 · 单元电路</span></p>
+            <h1 id="heroTitle">二阶 <em>Sallen–Key</em><br><span>有源低通滤波器</span></h1>
+            <p class="hero-lead">给输入一个正弦，看看电容与运算放大器如何把高频悄悄拿走。电路、示波器、Bode 图与调参数据，全部在浏览器里实时求解。</p>
+            <div class="hero-tags" aria-label="项目特点">
+              <span>纯前端 · 零依赖</span>
+              <span>SVG + Canvas 实时绘制</span>
+              <span>七点自动扫频</span>
+            </div>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#workbench">进入实验台 <span aria-hidden="true">↓</span></a>
+              <a class="btn btn-ghost" href="#report">查看实验档案 <span aria-hidden="true">→</span></a>
+            </div>
+            <p class="hero-meta">《电子技术课程设计》作业4 · 网页版 · 交互式 · 动态仿真</p>
+          </div>
+
+          <aside class="hero-panel" aria-label="实时工作点摘要">
+            <div class="hero-panel-top">
+              <span><i class="live-dot" aria-hidden="true"></i>LIVE · 实时工作点</span>
+              <span class="mono">2026.12.17</span>
+            </div>
+            <div class="hero-main">
+              <p class="hero-main-label">当前幅值增益 <span>|H(f<sub>in</sub>)|</span></p>
+              <p class="hero-gain" id="heroGainDb"><span class="num">+0.997</span><span class="unit">dB</span></p>
+              <p class="hero-gain-sub" id="heroGainSub">×1.122 · φ −90.0° · f/f₀ 1.000</p>
+            </div>
+            <div class="hero-stats">
+              <div class="hero-stat">
+                <span>特征频率 f₀</span>
+                <strong id="heroF0"><span class="num">1.592</span><span class="unit">kHz</span></strong>
+              </div>
+              <div class="hero-stat">
+                <span>−3 dB 截止频率</span>
+                <strong id="heroF3"><span class="num">1.592</span><span class="unit">kHz</span></strong>
+              </div>
+              <div class="hero-stat">
+                <span>品质因数 Q</span>
+                <strong id="heroQ"><span class="num">0.707</span></strong>
+              </div>
+              <div class="hero-stat">
+                <span>通带增益 K</span>
+                <strong id="heroK"><span class="num">1.586</span></strong>
+              </div>
+            </div>
+            <div class="hero-panel-foot">
+              <span>模型范围 1 Hz – 2 MHz</span>
+              <span>相位以输入为参考</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           01 / 实验台
+           ============================================================ -->
+      <section class="section workbench" id="workbench">
+        <div class="container">
+          <header class="section-head">
+            <p class="section-kicker"><span>实验台</span><i aria-hidden="true"></i>WORKBENCH</p>
+            <h2>把传递函数，变成可以拖动的实验</h2>
+            <p class="section-lead">左边是等值 RC 的 Sallen–Key 拓扑，右边是五个可调参数。改变任意一个值，电路标注、示波器、Bode 图与测试表都会在同一帧刷新。</p>
+          </header>
+
+          <div class="workbench-grid">
+            <div class="workbench-left">
+            <!-- 电路图 -->
+            <article class="card circuit-card" aria-labelledby="circuitTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">01 / 电路原理图</p>
+                  <h3 class="card-title" id="circuitTitle">等值 RC · 同相放大</h3>
+                </div>
+                <div class="chip-row" aria-label="模型假设">
+                  <span class="tag">理想运放</span>
+                  <span class="tag">±15 V</span>
+                  <span class="tag tag-amber">R1 = R2，C1 = C2</span>
+                </div>
+              </header>
+
+              <div class="schematic-wrap">
+                <svg class="schematic" viewBox="0 0 820 450" role="img" aria-labelledby="schTitle schDesc">
+                  <title id="schTitle">二阶 Sallen-Key 有源低通滤波器原理图</title>
+                  <desc id="schDesc">Sallen-Key 二阶有源低通滤波器原理图。R1 = R2 = 10 kΩ，C1 = C2 = 10 nF，Rf = 10 kΩ，Rg = 17.06 kΩ，同相放大倍数 K = 1.586；输入 f = 1.592 kHz，特征频率 f0 = 1.592 kHz。</desc>
+
+                  <!-- 主信号通路 -->
+                  <g class="sch-wire">
+                    <path d="M 48 220 H 100"></path>
+                    <path d="M 200 220 H 300"></path>
+                    <path d="M 400 220 H 470"></path>
+                    <path d="M 470 220 V 174 H 560"></path>
+                    <path d="M 706 220 H 780"></path>
+                  </g>
+
+                  <!-- C1 反馈支路（青色） -->
+                  <g class="sch-wire sch-wire-sense">
+                    <path d="M 262 220 V 111 H 456"></path>
+                    <path d="M 474 111 H 742 V 220"></path>
+                  </g>
+                  <g class="cap sch-cap-sense" aria-hidden="true">
+                    <path d="M 456 92 V 130"></path>
+                    <path d="M 474 92 V 130"></path>
+                  </g>
+                  <text class="sch-label sch-name" x="465" y="61" text-anchor="middle">C1</text>
+                  <text class="sch-label sch-value sch-value-sense" id="schC1" x="465" y="79" text-anchor="middle">10 nF</text>
+
+                  <!-- C2 旁路支路 -->
+                  <g class="sch-wire sch-wire-sense">
+                    <path d="M 470 220 V 280"></path>
+                    <path d="M 470 296 V 352"></path>
+                  </g>
+                  <g class="cap sch-cap-sense" aria-hidden="true">
+                    <path d="M 448 280 H 492"></path>
+                    <path d="M 448 296 H 492"></path>
+                  </g>
+                  <text class="sch-label sch-name" x="438" y="284" text-anchor="end">C2</text>
+                  <text class="sch-label sch-value sch-value-sense" id="schC2" x="438" y="302" text-anchor="end">10 nF</text>
+
+                  <!-- R1 / R2 -->
+                  <g class="resistor" aria-hidden="true">
+                    <path d="M 100 220 L 108 211 L 120 229 L 132 211 L 144 229 L 156 211 L 168 229 L 180 211 L 192 229 L 200 220"></path>
+                    <path d="M 300 220 L 308 211 L 320 229 L 332 211 L 344 229 L 356 211 L 368 229 L 380 211 L 392 229 L 400 220"></path>
+                  </g>
+                  <text class="sch-label sch-name" x="150" y="181" text-anchor="middle">R1</text>
+                  <text class="sch-label sch-value" id="schR1" x="150" y="198" text-anchor="middle">10 kΩ</text>
+                  <text class="sch-label sch-name" x="350" y="181" text-anchor="middle">R2</text>
+                  <text class="sch-label sch-value" id="schR2" x="350" y="198" text-anchor="middle">10 kΩ</text>
+
+                  <!-- 输入、输出端子与标注 -->
+                  <circle class="sch-terminal sch-terminal-in" cx="44" cy="220" r="4.6"></circle>
+                  <circle class="sch-terminal sch-terminal-out" cx="780" cy="220" r="4.6"></circle>
+                  <text class="sch-label sch-name" x="44" y="199" text-anchor="middle">Vin</text>
+                  <text class="sch-label sch-name" x="780" y="199" text-anchor="end">Vout</text>
+                  <text class="sch-small" id="schVin" x="14" y="254" text-anchor="start">1.00 Vp · 1.592 kHz</text>
+
+                  <!-- 运放 -->
+                  <path class="opamp" d="M 560 146 L 706 220 L 560 294 Z"></path>
+                  <g class="opamp-signs" aria-hidden="true">
+                    <path d="M 580 174 H 594 M 587 167 V 181"></path>
+                    <path d="M 580 268 H 594"></path>
+                  </g>
+                  <text class="opamp-name" x="612" y="214" text-anchor="middle">OP1</text>
+                  <text class="opamp-model" x="612" y="231" text-anchor="middle">LM358</text>
+                  <text class="sch-small" id="schK" x="560" y="132" text-anchor="start">K = 1.586</text>
+
+                  <!-- 增益设定网络：Rf、Rg -->
+                  <g class="sch-wire sch-wire-gain">
+                    <path d="M 560 268 H 530 V 332"></path>
+                    <path d="M 530 332 H 578"></path>
+                    <path d="M 678 332 H 742 V 220"></path>
+                    <path d="M 530 332 V 348"></path>
+                    <path d="M 530 400 V 412"></path>
+                  </g>
+                  <g class="resistor sch-resistor-gain" aria-hidden="true">
+                    <path d="M 578 332 L 586 323 L 598 341 L 610 323 L 622 341 L 634 323 L 646 341 L 658 323 L 670 341 L 678 332"></path>
+                    <path d="M 530 348 L 521 354 L 539 364 L 521 374 L 539 384 L 521 394 L 530 400"></path>
+                  </g>
+                  <text class="sch-label sch-name sch-name-gain" x="628" y="301" text-anchor="middle">Rf</text>
+                  <text class="sch-label sch-value sch-value-gain" id="schRf" x="628" y="318" text-anchor="middle">10 kΩ</text>
+                  <text class="sch-label sch-name sch-name-gain" x="514" y="373" text-anchor="end">Rg</text>
+                  <text class="sch-label sch-value sch-value-gain" id="schRg" x="514" y="391" text-anchor="end">17.06 kΩ</text>
+
+                  <!-- 节点 -->
+                  <circle class="sch-dot" cx="262" cy="220" r="4.2"></circle>
+                  <circle class="sch-dot" cx="470" cy="220" r="4.2"></circle>
+                  <circle class="sch-dot" cx="742" cy="220" r="4.2"></circle>
+                  <circle class="sch-dot sch-dot-gain" cx="530" cy="332" r="4.2"></circle>
+                  <text class="sch-small" x="262" y="247" text-anchor="middle">A</text>
+                  <text class="sch-small" x="458" y="239" text-anchor="end">B</text>
+
+                  <!-- 接地 -->
+                  <g class="ground" aria-hidden="true">
+                    <path d="M 452 352 H 488 M 459 359 H 481 M 465 366 H 475"></path>
+                    <path d="M 514 412 H 546 M 521 419 H 539 M 526 426 H 534"></path>
+                  </g>
+                  <text class="sch-supply" x="804" y="28" text-anchor="end">U = ±15 V · 理想小信号模型</text>
+                  <text class="sch-flow" x="58" y="430" text-anchor="start">输入 → RC 低通网络 → 同相放大 → 输出</text>
+                </svg>
+              </div>
+              <p class="scroll-hint">← 左右滑动查看完整电路图 →</p>
+
+              <div class="formula-strip">
+                <div class="formula-chip">
+                  <span>传递函数</span>
+                  <code>H(s) = K / [1 + (3−K)RCs + (RCs)²]</code>
+                </div>
+                <div class="formula-chip">
+                  <span>设计关系</span>
+                  <code>f₀ = 1/(2πRC) · Q = 1/(3−K) · K = 1 + Rf/Rg</code>
+                </div>
+              </div>
+            </article>
+
+            <!-- 原理与步骤 -->
+            <article class="card principle-card" aria-labelledby="principleTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">附 / 原理与步骤</p>
+                  <h3 class="card-title" id="principleTitle">从节点方程到 f₀ 与 Q</h3>
+                </div>
+                <span class="tag tag-teal">4 步实验法</span>
+              </header>
+              <div class="principle-grid">
+                <div class="derive-block">
+                  <h4>原理：三行推导</h4>
+                  <ol class="derive-list">
+                    <li><span>1</span><p>对节点 A、B 列 KCL，并利用同相放大器 <em>V<sub>out</sub> = K·V<sub>B</sub></em> 消去中间变量。</p></li>
+                    <li><span>2</span><p>代入 <em>R1 = R2 = R</em>、<em>C1 = C2 = C</em>，分母化为 <em>1 + (3−K)RCs + (RCs)²</em>。</p></li>
+                    <li><span>3</span><p>与标准二阶系统对比，直接读出 <em>f₀ = 1/(2πRC)</em>、<em>Q = 1/(3−K)</em>；<em>K &lt; 3</em> 才稳定。</p></li>
+                  </ol>
+                  <div class="derive-formula">
+                    <code>H(s) = K / [1 + (3−K)RCs + (RCs)²]</code>
+                    <span>f₀ = 1/(2πRC)　·　Q = 1/(3−K)　·　ζ = (3−K)/2</span>
+                  </div>
+                </div>
+                <div class="procedure-block">
+                  <h4>步骤：四步实验法</h4>
+                  <ol class="procedure-list">
+                    <li><span>01</span><div><strong>对齐 f₀</strong>恢复默认后点击 <em>f₀</em> 跳转，记录输入/输出 Vpp 与 −90° 相移。</div></li>
+                    <li><span>02</span><div><strong>只改 K</strong>切换临界阻尼、巴特沃斯与高 Q 预设，观察 Q 与谐振峰。</div></li>
+                    <li><span>03</span><div><strong>只改 R、C</strong>拖动电阻或电容，确认 f₀ 平移而 Q 不变。</div></li>
+                    <li><span>04</span><div><strong>扫频验证</strong>点击七点测试表的任意行，或用 <em>10 f₀</em> 验证 −40 dB/十倍频。</div></li>
+                  </ol>
+                </div>
+              </div>
+            </article>
+            </div>
+
+            <!-- 参数调节 -->
+            <aside class="card control-card" id="controlPanel" aria-labelledby="controlTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">02 / 参数调节</p>
+                  <h3 class="card-title" id="controlTitle">拖动参数，即时看到响应</h3>
+                </div>
+                <button type="button" class="btn-mini" id="btnReset">恢复默认</button>
+              </header>
+
+              <div class="preset-block">
+                <span class="mini-label">增益 K 快捷预设</span>
+                <div class="preset-row" role="group" aria-label="增益快捷预设">
+                  <button type="button" class="preset-btn" data-preset="1" aria-pressed="false">临界阻尼<small>K = 1.000</small></button>
+                  <button type="button" class="preset-btn" data-preset="1.586" aria-pressed="false">巴特沃斯<small>K = 1.586</small></button>
+                  <button type="button" class="preset-btn" data-preset="2.5" aria-pressed="false">高 Q 谐振<small>K = 2.500</small></button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-head"><span>信号源</span><span class="group-tag">SOURCE</span></div>
+
+                <div class="control-row">
+                  <div class="control-label">
+                    <label for="ctrlF">输入频率 <i>f<sub>in</sub></i></label>
+                    <output class="value-pill" id="valF" for="ctrlF">1.592 kHz</output>
+                  </div>
+                  <input class="range range-source" type="range" id="ctrlF" min="0" max="1000" step="0.001" value="666" aria-label="输入频率，对数刻度">
+                  <div class="range-ends"><span>1 Hz</span><span>2 MHz · 对数</span></div>
+                </div>
+
+                <div class="control-row">
+                  <div class="control-label">
+                    <label for="ctrlA">输入幅值 <i>A</i></label>
+                    <output class="value-pill" id="valA" for="ctrlA">1.00 Vp</output>
+                  </div>
+                  <input class="range range-source" type="range" id="ctrlA" min="0.1" max="2" step="0.01" value="1" aria-label="输入幅值，峰值电压">
+                  <div class="range-ends"><span>0.10 Vp</span><span>2.00 Vp</span></div>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-head"><span>滤波器参数</span><span class="group-tag">FILTER</span></div>
+
+                <div class="control-row">
+                  <div class="control-label">
+                    <label for="ctrlR">电阻 <i>R</i> <small>R1 = R2</small></label>
+                    <output class="value-pill" id="valR" for="ctrlR">10 kΩ</output>
+                  </div>
+                  <input class="range range-filter" type="range" id="ctrlR" min="0" max="48" step="1" value="24" aria-label="电阻 R1 与 R2 的阻值，E24 序列">
+                  <div class="range-ends"><span>1 kΩ</span><span>100 kΩ · E24</span></div>
+                </div>
+
+                <div class="control-row">
+                  <div class="control-label">
+                    <label for="ctrlC">电容 <i>C</i> <small>C1 = C2</small></label>
+                    <output class="value-pill" id="valC" for="ctrlC">10 nF</output>
+                  </div>
+                  <input class="range range-filter" type="range" id="ctrlC" min="0" max="24" step="1" value="12" aria-label="电容 C1 与 C2 的容值，E12 序列">
+                  <div class="range-ends"><span>1 nF</span><span>100 nF · E12</span></div>
+                </div>
+
+                <div class="control-row control-row-k">
+                  <div class="control-label">
+                    <label for="ctrlK">同相增益 <i>K</i> <small>Rf = 10 kΩ</small></label>
+                    <output class="value-pill value-amber" id="valK" for="ctrlK">1.586</output>
+                  </div>
+                  <input class="range range-gain" type="range" id="ctrlK" min="1" max="2.5" step="0.001" value="1.586" aria-label="同相放大增益 K">
+                  <div class="range-ends"><span>K = 1.000</span><span>K = 2.500</span></div>
+                  <p class="control-hint" id="hintK">Q = 0.707 · Rg = 17.06 kΩ</p>
+                </div>
+              </div>
+
+              <div class="quick-jump">
+                <span class="mini-label">频率快捷跳转</span>
+                <div class="jump-row" role="group" aria-label="频率快捷跳转">
+                  <button type="button" class="chip-btn" data-freq-mode="0.1f0">0.1 f₀</button>
+                  <button type="button" class="chip-btn" data-freq-mode="f0">f₀</button>
+                  <button type="button" class="chip-btn" data-freq-mode="f3">f₋₃dB</button>
+                  <button type="button" class="chip-btn" data-freq-mode="10f0">10 f₀</button>
+                </div>
+              </div>
+
+              <p class="control-foot">所有数值在浏览器本地实时计算，不上传服务器。K &lt; 3 时电路保持稳定。</p>
+            </aside>
+          </div>
+
+          <!-- 示波器 -->
+          <article class="card scope-card" aria-labelledby="scopeTitle">
+            <header class="card-head scope-card-head">
+              <div>
+                <p class="card-kicker">03 / 实时示波器</p>
+                <h3 class="card-title" id="scopeTitle">输入与输出，放在同一时间轴</h3>
+              </div>
+              <button type="button" class="btn-run" id="btnRun" aria-label="暂停波形扫描">
+                <span class="run-icon" aria-hidden="true"><i></i><i></i></span>
+                <span id="btnRunLabel">暂停扫描</span>
+              </button>
+            </header>
+
+            <div class="scope-layout">
+              <div class="scope-screen" id="scopeScreen">
+                <div class="scope-bar">
+                  <div class="scope-channels">
+                    <span class="ch ch-input"><i aria-hidden="true"></i>CH1 · v<sub>in</sub></span>
+                    <span class="ch ch-output"><i aria-hidden="true"></i>CH2 · v<sub>out</sub></span>
+                  </div>
+                  <span class="scope-state" id="scopeState">RUN</span>
+                </div>
+                <div class="scope-canvas-wrap">
+                  <canvas id="scopeCanvas" width="960" height="320" aria-label="示波器：输入与输出正弦波形，显示两个周期"></canvas>
+                </div>
+                <div class="scope-foot">
+                  <span>窗口 2T · 慢放扫描</span>
+                  <span id="scopeTimebase">T = 628.3 µs · 窗口 2T = 1.257 ms</span>
+                </div>
+              </div>
+
+              <aside class="scope-measures" aria-label="测量读数">
+                <div class="measure-head">
+                  <span>测量读数</span>
+                  <code id="scopeU">f / f₀ = 1.000</code>
+                </div>
+                <dl class="measure-list">
+                  <div class="measure-item">
+                    <dt>输入峰峰值 <span>V<sub>in,pp</sub></span></dt>
+                    <dd id="scopeVinPp">2.000 V</dd>
+                  </div>
+                  <div class="measure-item">
+                    <dt>输出峰峰值 <span>V<sub>out,pp</sub></span></dt>
+                    <dd id="scopeVoutPp">2.243 V</dd>
+                  </div>
+                  <div class="measure-item measure-item-accent">
+                    <dt>电压增益 <span>|H|</span></dt>
+                    <dd><strong id="scopeGain">+0.997 dB</strong><small id="scopeGainLin">×1.122</small></dd>
+                  </div>
+                  <div class="measure-item">
+                    <dt>相移 <span>φ</span></dt>
+                    <dd id="scopePhase">−90.0°</dd>
+                  </div>
+                </dl>
+
+                <div class="phase-meter" aria-hidden="true">
+                  <div class="phase-meter-head"><span>相位滞后</span><span>0° → −180°</span></div>
+                  <div class="phase-track">
+                    <i class="phase-tick" style="left:0%"></i>
+                    <i class="phase-tick" style="left:50%"></i>
+                    <i class="phase-tick" style="left:100%"></i>
+                    <b class="phase-marker" id="phaseMarker"></b>
+                  </div>
+                  <div class="phase-labels"><span>0°</span><span>−90°</span><span>−180°</span></div>
+                </div>
+
+                <p class="scope-note" id="scopeNote">特征频率点：输出滞后输入 90°</p>
+              </aside>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           02 / 频率特性
+           ============================================================ -->
+      <section class="section response" id="response">
+        <div class="container">
+          <header class="section-head">
+            <p class="section-kicker"><span>频率特性</span><i aria-hidden="true"></i>RESPONSE</p>
+            <h2>一条曲线，看清通带、过渡带与阻带</h2>
+            <p class="section-lead">幅频曲线告诉你信号被放大还是衰减，相频曲线告诉你它被延迟了多少。把指针移到曲线上，可以读取任意频率的工作点。</p>
+          </header>
+
+          <div class="response-grid">
+            <article class="card bode-card" aria-labelledby="bodeTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">04 / 幅频与相频特性</p>
+                  <h3 class="card-title" id="bodeTitle">Bode 图 · 对数频率坐标</h3>
+                </div>
+                <div class="bode-legend" aria-hidden="true">
+                  <span><i class="lg-swatch lg-amber"></i>幅频 |H|</span>
+                  <span><i class="lg-swatch lg-cyan"></i>相频 φ</span>
+                  <span><i class="lg-swatch lg-dash"></i>f₀</span>
+                  <span><i class="lg-swatch lg-blue"></i>当前 f</span>
+                </div>
+              </header>
+              <div class="bode-canvas-wrap">
+                <canvas id="bodeCanvas" width="900" height="430" aria-label="幅频与相频特性曲线"></canvas>
+              </div>
+              <div class="bode-readouts">
+                <span>归一化频率 u = f/f₀ <strong id="bodeU">1.000</strong></span>
+                <span>当前增益 <strong id="bodeGain">+0.997 dB</strong></span>
+                <span>当前相移 <strong id="bodePhase">−90.0°</strong></span>
+              </div>
+            </article>
+
+            <aside class="card insight-card" aria-labelledby="insightTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">工作点解读</p>
+                  <h3 class="card-title" id="insightTitle">此刻，电路在做什么？</h3>
+                </div>
+                <span class="region-badge region-f0" id="insightRegion">特征频率 f₀</span>
+              </header>
+
+              <p class="insight-text" id="insightText">当前频率落在特征频率附近。输出滞后输入约 −90°；幅值 |H| = K/(3−K) = KQ，较通带增益低 3.01 dB。</p>
+
+              <div class="insight-grid">
+                <div class="insight-cell">
+                  <span>归一化频率 u</span>
+                  <strong id="insightU">1.000</strong>
+                  <small>u = f / f₀</small>
+                </div>
+                <div class="insight-cell">
+                  <span>阻尼比 ζ</span>
+                  <strong id="insightZeta">0.707</strong>
+                  <small>ζ = (3 − K) / 2</small>
+                </div>
+                <div class="insight-cell">
+                  <span>相对通带</span>
+                  <strong id="insightDelta">−3.01 dB</strong>
+                  <small>相对通带增益</small>
+                </div>
+              </div>
+
+              <div class="resonance-note" id="insightResonance"><span class="note-dot"></span>当前 K 下无明显谐振峰，幅频曲线单调下降。</div>
+
+              <div class="math-box" aria-label="核心公式">
+                <div class="math-row"><span>幅频</span><code>|H(jf)| = K / √[(1 − u²)² + (u(3 − K))²]</code></div>
+                <div class="math-row"><span>相频</span><code>φ(f) = −atan2[u(3 − K), 1 − u²]</code></div>
+                <div class="math-row"><span>设计</span><code>f₀ = 1/(2πRC) · Q = 1/(3 − K) · f₋₃dB = u₃ f₀</code></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           03 / 调参测试
+           ============================================================ -->
+      <section class="section test" id="test">
+        <div class="container">
+          <header class="section-head">
+            <p class="section-kicker"><span>调参测试</span><i aria-hidden="true"></i>VERIFY</p>
+            <h2>七个频点，一眼验证理论</h2>
+            <p class="section-lead">表格会在当前 R、C、K 与输入幅值下自动扫过 0.1 f₀ 到 10 f₀。点击任意一行，信号源就会跳到该频率，方便在示波器与 Bode 图之间交叉核对。</p>
+          </header>
+
+          <div class="test-grid">
+            <article class="card test-table-card" aria-labelledby="testTableTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">05 / 七点自动扫频</p>
+                  <h3 class="card-title" id="testTableTitle">当前参数 · 测试记录</h3>
+                </div>
+                <button type="button" class="btn-mini btn-export" id="btnExportCsv">
+                  <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2.5v9m0 0 3.3-3.3M10 11.5 6.7 8.2M4 14.5v1.7c0 .7.6 1.3 1.3 1.3h9.4c.7 0 1.3-.6 1.3-1.3v-1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  <span class="btn-label">导出 CSV</span>
+                </button>
+              </header>
+              <div class="table-scroll">
+                <table class="test-table">
+                  <caption class="sr-only">当前参数下七个频点的测试结果；点击任意行可载入该频率</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">f/f₀</th>
+                      <th scope="col">频率</th>
+                      <th scope="col">增益 |H|</th>
+                      <th scope="col">相对通带</th>
+                      <th scope="col">相移 φ</th>
+                      <th scope="col">输出 Vpp</th>
+                      <th scope="col">区域</th>
+                    </tr>
+                  </thead>
+                  <tbody id="testTableBody"></tbody>
+                </table>
+              </div>
+              <p class="scroll-hint">← 左右滑动查看完整表格 →</p>
+              <p class="table-foot" id="testTableFoot">输入幅值 A = 1.00 Vp（恒定）· 点击任意行载入该频率 · 数值由同一传递函数实时计算</p>
+            </article>
+
+            <aside class="card guide-card" aria-labelledby="guideTitle">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">测试说明</p>
+                  <h3 class="card-title" id="guideTitle">怎么读这张表</h3>
+                </div>
+              </header>
+
+              <ol class="guide-steps">
+                <li><strong>先固定 R、C、A，只改 K。</strong><span>观察 Q 和 f₀ 附近的谐振峰如何变化，通带增益是否跟着 K 移动。</span></li>
+                <li><strong>再固定 K，改 R 或 C。</strong><span>观察 f₀ 在频率轴上平移，而 Q 与曲线形状保持不变。</span></li>
+                <li><strong>最后改输入频率 f<sub>in</sub>。</strong><span>对照示波器的相移读数和 Bode 图的当前点，确认三处数据一致。</span></li>
+              </ol>
+
+              <div class="summary-panel" id="testSummary" aria-live="polite">
+                <p class="summary-params">R = 10 kΩ · C = 10 nF · K = 1.586 → f₀ = 1.592 kHz · Q = 0.707 · f₋₃dB = 1.592 kHz</p>
+                <ul class="summary-list">
+                  <li><span>0.1 f₀</span><strong>+4.01 dB</strong><em>较通带 0.00 dB</em></li>
+                  <li><span>f₀</span><strong>+1.00 dB</strong><em>−90.0° · 较通带 −3.01 dB</em></li>
+                  <li><span>10 f₀</span><strong>−35.99 dB</strong><em>−171.9°</em></li>
+                </ul>
+              </div>
+
+              <div class="callout">
+                <span class="callout-mark" aria-hidden="true">✦</span>
+                <p><strong>一句话记住：</strong>K 决定 Q 与通带增益，R、C 决定 f₀；输入幅值只改变输出大小，不改变滤波器的频率特性。</p>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           04 / 实验档案
+           ============================================================ -->
+      <section class="section report-section" id="report">
+        <div class="container">
+          <header class="section-head section-head-light">
+            <p class="section-kicker section-kicker-light"><span>实验档案</span><i aria-hidden="true"></i>REPORT</p>
+            <h2>从选题到结论，完整记录在页面里</h2>
+            <p class="section-lead">按照作业4的五个部分组织：选用 AI 工具、设计过程、设计结果、调参测试与设计结论。上方实验台是“活”的结果，这里给出可复现的设计依据与测试数据。</p>
+          </header>
+
+          <div class="report-card">
+            <div class="report-top">
+              <div>
+                <p class="card-kicker">《电子技术课程设计》作业4</p>
+                <h3 class="report-title">基于 Sallen–Key 拓扑的二阶有源低通滤波器交互仿真</h3>
+                <p class="report-sub">网页版 · 交互式 · 动态仿真实验项目</p>
+              </div>
+              <div class="report-meta-chips" aria-label="报告元信息">
+                <span>日期 2026-12-17</span>
+                <span>模型 理想运放</span>
+                <span>部署 纯静态站点</span>
+              </div>
+            </div>
+
+            <div class="report-tabs" id="reportTabs" role="tablist" aria-label="实验报告目录">
+              <button type="button" class="report-tab is-active" id="tab-tools" role="tab" aria-selected="true" aria-controls="panel-tools" tabindex="0" data-report-tab="tools"><span class="tab-num">01</span><span>选用 AI 工具</span></button>
+              <button type="button" class="report-tab" id="tab-process" role="tab" aria-selected="false" aria-controls="panel-process" tabindex="-1" data-report-tab="process"><span class="tab-num">02</span><span>设计过程</span></button>
+              <button type="button" class="report-tab" id="tab-results" role="tab" aria-selected="false" aria-controls="panel-results" tabindex="-1" data-report-tab="results"><span class="tab-num">03</span><span>设计结果</span></button>
+              <button type="button" class="report-tab" id="tab-tuning" role="tab" aria-selected="false" aria-controls="panel-tuning" tabindex="-1" data-report-tab="tuning"><span class="tab-num">04</span><span>调参测试</span></button>
+              <button type="button" class="report-tab" id="tab-conclusion" role="tab" aria-selected="false" aria-controls="panel-conclusion" tabindex="-1" data-report-tab="conclusion"><span class="tab-num">05</span><span>设计结论</span></button>
+            </div>
+
+            <!-- 01 选用 AI 工具 -->
+            <section class="report-panel" id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" data-report-panel="tools" tabindex="0">
+              <div class="panel-head">
+                <p class="panel-kicker">01 / AI TOOLING</p>
+                <h4>选用 AI 工具：把 AI 当作“会写代码的助教”，而不是答案来源</h4>
+                <p>本实验选用 <strong>DeepSeek 编程智能体（DeepSeek Harness）</strong> 作为主要 AI 工具，负责需求拆解、方案讨论、代码生成、自动化自测与文档整理。运行时不调用任何在线 AI 服务：部署后的每一个结果都由页面内的原生 JavaScript 模型在本地计算。</p>
+              </div>
+
+              <div class="r-grid-3">
+                <article class="r-card">
+                  <span class="r-card-tag">AI · PRIMARY</span>
+                  <h5>DeepSeek 编程智能体</h5>
+                  <p>在项目目录内直接读取作业要求、生成并修改 HTML/CSS/JS，运行单元测试与无头浏览器检查，再根据截图和失败信息迭代。</p>
+                  <ul class="r-list">
+                    <li>拆解“电路图、原理、波形、调参、测试说明”五项指标</li>
+                    <li>讨论 Sallen–Key 拓扑与等值 RC 设计</li>
+                    <li>生成 SVG 原理图、Canvas 波形、Bode 图与测试表</li>
+                    <li>补充边界测试、可访问性标签与域名守卫</li>
+                  </ul>
+                </article>
+                <article class="r-card">
+                  <span class="r-card-tag">WEB · RUNTIME</span>
+                  <h5>浏览器原生技术栈</h5>
+                  <p>页面只使用 HTML5、CSS3、原生 JavaScript、SVG 与 Canvas 2D。没有第三方库、CDN、字体或图片外链，适合任意静态托管。</p>
+                  <ul class="r-list">
+                    <li>SVG：可缩放、可读出数值的电路原理图</li>
+                    <li>Canvas 2D：示波器、Bode 曲线与悬停读数</li>
+                    <li>CSS：响应式布局、深浅试验台视觉与动效</li>
+                    <li>JavaScript：统一数学模型驱动全部视图</li>
+                  </ul>
+                </article>
+                <article class="r-card">
+                  <span class="r-card-tag">VERIFY · TEST</span>
+                  <h5>验证与验收工具</h5>
+                  <p>使用 Node.js 对纯函数模型做数值测试，使用无头 Chromium 浏览器检查页面交互、域名拦截与截图效果。</p>
+                  <ul class="r-list">
+                    <li>Node.js：传递函数、截止频率、相位与极值校验</li>
+                    <li>Chromium：滑块、预设、表格载入、CSV 导出</li>
+                    <li>域名测试：验证非 pangxu.net 域名被拒绝</li>
+                    <li>响应式测试：桌面与手机宽度下的布局检查</li>
+                  </ul>
+                </article>
+              </div>
+
+              <div class="r-grid-2">
+                <div class="r-block">
+                  <h5>使用方式：五轮对话式迭代</h5>
+                  <ol class="r-steps">
+                    <li><strong>需求对齐。</strong>先让 AI 复述作业要求，列出“必须有”和“加分项”，确定以一个单元电路为核心，而不是堆砌多个无关小实验。</li>
+                    <li><strong>方案收敛。</strong>比较 555 波形发生器、二阶有源滤波器、计数器等方案；考虑到参考示例已有 555，最终选择拓扑清晰、参数关系丰富的 Sallen–Key 低通滤波器，避免内容雷同。</li>
+                    <li><strong>公式先行。</strong>要求 AI 先写传递函数与参数约束，再由人工重新推导核对，确认后再写界面代码。</li>
+                    <li><strong>实现与可视化。</strong>先生成静态布局和 SVG，再接入参数模型、示波器、Bode 图和扫频表，最后补齐报告页签。</li>
+                    <li><strong>测试与部署。</strong>用自动化脚本检查数值和交互；为交付版本添加域名守卫，并将无域名限制的维护副本单独保存，不放入公开部署目录。</li>
+                  </ol>
+                </div>
+                <div class="r-block">
+                  <h5>人工核对：AI 提速，但不代替判断</h5>
+                  <ul class="r-list r-list-check">
+                    <li>重新推导 <em>H(s)</em>、<em>f₀</em>、<em>Q</em> 与 <em>f₋₃dB</em> 的表达式，核对代码中的符号与系数。</li>
+                    <li>用独立数值脚本复算默认工作点与 7 个扫频点，确认页面读数一致。</li>
+                    <li>检查极端参数：K = 1（Rg 开路）、K = 2.5（Q = 2）、R/C 两端值以及 10 f₀ 的阻带读数。</li>
+                    <li>确认最大输出电压不超过 ±15 V 供电下的线性范围；确认 K &lt; 3 的稳定性边界在控件范围内不会被越过。</li>
+                    <li>检查域名守卫：只有在主机名严格等于 <code>pangxu.net</code> 且页面未被 iframe 嵌入时才启动。</li>
+                  </ul>
+                  <div class="r-callout">
+                    <strong>结论：</strong>AI 工具显著缩短了“公式 → 代码 → 多视图一致刷新”的实现时间；关键公式、参数边界与验收结果均经过独立核对，页面没有运行时 AI 依赖。
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 02 设计过程 -->
+            <section class="report-panel" id="panel-process" role="tabpanel" aria-labelledby="tab-process" data-report-panel="process" tabindex="0" hidden>
+              <div class="panel-head">
+                <p class="panel-kicker">02 / DESIGN PROCESS</p>
+                <h4>五步设计过程：从作业指标到可部署的交互实验台</h4>
+                <p>设计目标是让“电路—公式—参数—波形—数据”形成闭环：每拖动一次滑块，所有视图都必须依据同一个模型同步更新，而不是彼此独立的演示动画。</p>
+              </div>
+
+              <div class="process-step">
+                <div class="step-index">01</div>
+                <div class="step-body">
+                  <h5>选题与指标</h5>
+                  <p>作业要求自选任一模拟/数字单元电路，制作网页版、交互式、动态仿真实验项目，并包含准确的电路图、主要实验原理与步骤、输入/输出实时结果与波形、参数实时调节控件以及测试结果说明。综合实现难度与展示效果，选择<strong>二阶 Sallen–Key 有源低通滤波器</strong>：它是有源滤波的经典单元电路，只用电阻、电容和一个运放，却能通过 <em>K</em> 同时改变 Q、通带增益与谐振峰，非常适合交互调参。</p>
+                </div>
+              </div>
+
+              <div class="process-step">
+                <div class="step-index">02</div>
+                <div class="step-body">
+                  <h5>拓扑与传递函数</h5>
+                  <p>采用等值 RC 设计：<em>R1 = R2 = R</em>、<em>C1 = C2 = C</em>，<em>C1</em> 从中间节点 A 反馈到运放输出，<em>C2</em> 从同相输入端 B 旁路到地，运放接成同相放大器，增益 <em>K = 1 + Rf / Rg</em>。对节点 A、B 列 KCL，并利用 <em>Vout = K·VB</em> 消元，可得一般形式：</p>
+                  <div class="formula-card">
+                    <div><span>一般形式</span><code>H(s) = K / [R1R2C1C2·s² + (C2(R1 + R2) + R1C1(1 − K))·s + 1]</code></div>
+                    <div><span>等值 RC</span><code>H(s) = K / [1 + (3 − K)RC·s + (RC·s)²]</code></div>
+                    <div><span>特征量</span><code>f₀ = 1/(2πRC)　　Q = 1/(3 − K)　　ζ = (3 − K)/2</code></div>
+                    <div><span>幅频与相频</span><code>|H(jf)| = K / √[(1 − u²)² + (u(3 − K))²]　　φ = −atan2[u(3 − K), 1 − u²]　　u = f/f₀</code></div>
+                  </div>
+                  <p>令 <em>b = 3 − K</em>，由 <em>|H| = K/√2</em>（相对通带下降 3 dB）得到 <em>u⁴ + (b² − 2)u² − 1 = 0</em>，取正根：<em>u₃² = [2 − b² + √((b² − 2)² + 4)] / 2</em>，于是 <em>f₋₃dB = u₃ f₀</em>。当 <em>K = 3 − √2 ≈ 1.586</em> 时，<em>b² = 2</em>、<em>u₃ = 1</em>、<em>Q = 1/√2</em>，即巴特沃斯最大平坦响应。由于 <em>K</em> 必须小于 3 才稳定，本设计把上限控制在 2.5，对应 <em>Q = 2</em>。</p>
+                </div>
+              </div>
+
+              <div class="process-step">
+                <div class="step-index">03</div>
+                <div class="step-body">
+                  <h5>参数范围与线性余量</h5>
+                  <p>选择真实可买的元件序列：电阻使用 E24 序列（1 kΩ–100 kΩ），电容使用 E12 序列（1 nF–100 nF），保证 1 kΩ/1 nF 与 100 kΩ/100 nF 两个端点仍能覆盖约 15.9 Hz–159.2 kHz 的特征频率。运放采用 ±15 V 双电源、理想小信号模型；输入峰值限制在 0.10–2.00 Vp。最坏情况下 <em>K</em> = 2.5、<em>A</em> = 2.00 Vp 时，谐振峰处输出峰值约为 2.00 × 5.164 = 10.33 Vp，仍低于 15 V 电源轨，避免在界面允许范围内出现明显的削顶。</p>
+                  <div class="table-scroll">
+                    <table class="spec-table">
+                      <caption>表 2-1　参数定义与调节范围</caption>
+                      <thead>
+                        <tr><th>符号</th><th>含义</th><th>范围 / 取值</th><th>步进或序列</th><th>默认值</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><code>R</code></td><td>R1 = R2，滤波电阻</td><td>1 kΩ – 100 kΩ</td><td>E24，共 49 档</td><td>10 kΩ</td></tr>
+                        <tr><td><code>C</code></td><td>C1 = C2，滤波电容</td><td>1 nF – 100 nF</td><td>E12，共 25 档</td><td>10 nF</td></tr>
+                        <tr><td><code>K</code></td><td>同相放大增益</td><td>1.000 – 2.500</td><td>0.001</td><td>1.586</td></tr>
+                        <tr><td><code>Rf</code></td><td>反馈电阻（固定）</td><td>10 kΩ</td><td>—</td><td>10 kΩ</td></tr>
+                        <tr><td><code>Rg</code></td><td>由 K 反算的接地电阻</td><td>Rg = Rf / (K − 1)</td><td>K = 1 时开路</td><td>17.06 kΩ</td></tr>
+                        <tr><td><code>A</code></td><td>输入正弦峰值</td><td>0.10 – 2.00 Vp</td><td>0.01 Vp</td><td>1.00 Vp</td></tr>
+                        <tr><td><code>f<sub>in</sub></code></td><td>输入正弦频率</td><td>1 Hz – 2 MHz</td><td>对数刻度</td><td>f₀ ≈ 1.592 kHz</td></tr>
+                        <tr><td><code>f₀</code></td><td>特征频率（派生）</td><td>15.92 Hz – 159.2 kHz</td><td>随 R、C 改变</td><td>1.592 kHz</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="process-step">
+                <div class="step-index">04</div>
+                <div class="step-body">
+                  <h5>交互与可视化实现</h5>
+                  <p>界面层与模型层分离：<code>model.js</code> 只暴露无副作用的 <code>design()</code>、<code>responseAt()</code>、<code>compute()</code>；<code>app.js</code> 维护一份参数状态，并在每次输入后重新计算当前设计量与工作点，再统一刷新数值、SVG 标注、示波器、Bode 图与测试表。这样可以从结构上避免“滑块改了但曲线没变”或“不同视图使用不同公式”的不一致问题。</p>
+                  <div class="flow-row" aria-label="数据流">
+                    <span>用户输入</span><i aria-hidden="true">→</i>
+                    <span>参数状态</span><i aria-hidden="true">→</i>
+                    <span>纯函数模型</span><i aria-hidden="true">→</i>
+                    <span>DOM / SVG / Canvas</span><i aria-hidden="true">→</i>
+                    <span>读数与图表</span>
+                  </div>
+                  <ul class="r-list">
+                    <li><strong>示波器：</strong>以 2 个周期为窗口，按解析式 <em>v<sub>in</sub>(t) = A·cos(ωt)</em>、<em>v<sub>out</sub>(t) = A·|H|·cos(ωt + φ)</em> 直接采样；扫描光标做慢放移动，光标处显示两个通道的瞬时点，避免高频时波形“频闪”。</li>
+                    <li><strong>Bode 图：</strong>横轴 1 Hz–2 MHz 对数刻度，幅频固定 −60…+20 dB，相频 0…−180°；绘制 f₀ 虚线、当前频率实线和当前点，并支持指针悬停读取任意频点。</li>
+                    <li><strong>七点扫频：</strong>按 0.1、0.25、0.5、1、2、5、10 倍 f₀ 计算，展示增益、相对通带变化、相位、输出 Vpp 与所在区域；行点击即载入频率，CSV 导出包含原始参数与全部数值。</li>
+                    <li><strong>可访问性：</strong>所有滑块带 <code>label</code> 与动态 <code>aria-valuetext</code>；页签支持方向键、Home、End；表格行可键盘激活；在“减少动态效果”系统偏好下默认暂停扫描。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="process-step">
+                <div class="step-index">05</div>
+                <div class="step-body">
+                  <h5>部署与访问限制</h5>
+                  <p>页面不依赖构建工具或后端服务，所有资源使用相对路径，可直接放到任意静态托管。为满足“只能在授权仓库/域名使用”的要求，交付版本在 <code>&lt;head&gt;</code> 内联守卫与 <code>app.js</code> 启动处做两次检查：主机名必须严格等于 <code>pangxu.net</code>，且页面不得位于 iframe 中，否则停止初始化并显示拒绝页。CSS/JS 的其余部分不包含远程请求，页面也不会向第三方统计或上传数据。</p>
+                  <div class="r-callout">
+                    <strong>说明：</strong>域名守卫属于前端访问控制，可阻止交付副本在未授权域名上直接运行，并抬高直接复制的成本；它不能替代私有仓库、服务端鉴权或 CDN 访问策略。真正的“只允许通过仓库访问”需要配合私有仓库与带身份验证的部署方式。当前交付目录只包含域名锁定版本。
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 03 设计结果 -->
+            <section class="report-panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" data-report-panel="results" tabindex="0" hidden>
+              <div class="panel-head">
+                <p class="panel-kicker">03 / RESULTS</p>
+                <h4>设计结果：一个页面，五种观察同一电路的方式</h4>
+                <p>最终交付是一个可直接静态部署的单页应用：电路原理图、参数控制台、实时示波器、Bode 图、七点测试表与五段式实验档案全部在同一页面中，共享同一套模型与参数状态。</p>
+              </div>
+
+              <div class="result-grid">
+                <article class="r-card result-card">
+                  <span class="r-num">A</span>
+                  <h5>动态电路原理图</h5>
+                  <p>SVG 绘制 Sallen–Key 完整拓扑：输入端子、R1、R2、C1 反馈支路、C2 旁路支路、运放 OP1、Rf/Rg 增益网络与节点 A/B。R、C、Rg、K、输入频率和幅值均随滑块实时更新。</p>
+                </article>
+                <article class="r-card result-card">
+                  <span class="r-num">B</span>
+                  <h5>实时示波器</h5>
+                  <p>深色示波器屏幕同时显示 CH1 输入与 CH2 输出，窗口固定为 2T；扫描光标、峰值点和通道读数同步更新，支持暂停/继续。右侧给出 V<sub>in,pp</sub>、V<sub>out,pp</sub>、增益 dB、线性倍数与相位读数。</p>
+                </article>
+                <article class="r-card result-card">
+                  <span class="r-num">C</span>
+                  <h5>Bode 图与工作点解读</h5>
+                  <p>幅频与相频双面板，对数频率网格、f₀ 标记、当前频率标记、悬停游标与三行提示；右侧“工作点解读”实时判断通带、过渡带、f₀ 点或阻带，并给出谐振峰提示与公式。</p>
+                </article>
+                <article class="r-card result-card">
+                  <span class="r-num">D</span>
+                  <h5>参数调节与快捷跳转</h5>
+                  <p>输入频率、幅值、R、C、K 五个滑块；临界阻尼、巴特沃斯、高 Q 三个增益预设；0.1 f₀、f₀、f₋₃dB、10 f₀ 四个频率跳转；一键恢复默认。R/C 使用 E24/E12 序列，读数均为真实元件值。</p>
+                </article>
+                <article class="r-card result-card">
+                  <span class="r-num">E</span>
+                  <h5>七点自动测试与导出</h5>
+                  <p>当前参数下自动计算 7 个频点，展示增益、相对通带、相移、输出 Vpp 与区域；点击行即可将信号源跳到该频率，一键导出带 BOM 的 UTF-8 CSV，便于粘贴进实验报告。</p>
+                </article>
+                <article class="r-card result-card">
+                  <span class="r-num">F</span>
+                  <h5>静态部署与访问限制</h5>
+                  <p>无第三方库、无远程字体、无后端接口；所有脚本与样式均为本地文件。内联 + 应用入口双重域名检查，仅 pangxu.net 可启动，并禁止 iframe 嵌入；交付目录不包含无域名限制的构建。</p>
+                </article>
+              </div>
+
+              <div class="r-grid-2">
+                <div class="r-block">
+                  <h5>默认参数下的关键读数</h5>
+                  <p>默认状态对应 R = 10 kΩ、C = 10 nF、K = 1.586、A = 1.00 Vp，输入频率对齐 f₀。下表中的数值与上方实验台、Bode 图及自动测试表一致。</p>
+                  <div class="readout-grid">
+                    <div><span>特征频率 f₀</span><strong>1.592 kHz</strong></div>
+                    <div><span>−3 dB 截止频率</span><strong>1.592 kHz</strong></div>
+                    <div><span>品质因数 Q</span><strong>0.707</strong></div>
+                    <div><span>阻尼比 ζ</span><strong>0.707</strong></div>
+                    <div><span>通带增益</span><strong>+4.006 dB</strong></div>
+                    <div><span>f₀ 处增益</span><strong>+0.997 dB</strong></div>
+                    <div><span>f₀ 处相移</span><strong>−90.0°</strong></div>
+                    <div><span>输出峰峰值（A = 1 Vp）</span><strong>2.243 V</strong></div>
+                  </div>
+                </div>
+                <div class="r-block">
+                  <h5>指标完成情况</h5>
+                  <ul class="r-list r-list-check">
+                    <li><strong>准确的电路图：</strong>等值 RC Sallen–Key 拓扑、节点与元件标注完整，参数与控件同步。</li>
+                    <li><strong>原理与步骤说明：</strong>四个主区块 + 五页实验档案 + 动态“工作点解读”与“怎么读这张表”。</li>
+                    <li><strong>输入/输出实时结果：</strong>示波器读数、Bode 读数、工作点卡片与自动测试表实时更新。</li>
+                    <li><strong>波形图：</strong>2T 时域波形 + 扫描光标；Bode 幅频/相频曲线与悬停读数。</li>
+                    <li><strong>参数调节：</strong>5 个滑块、3 个预设、4 个跳转、1 个复位；数值与图表即时刷新。</li>
+                    <li><strong>测试结果说明：</strong>7 点扫频表、动态摘要、CSV 导出、设计报告测试数据与结论。</li>
+                    <li><strong>静态部署：</strong>零构建、零依赖；域名锁定版可直接上传到任意静态托管。</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <!-- 04 调参测试 -->
+            <section class="report-panel" id="panel-tuning" role="tabpanel" aria-labelledby="tab-tuning" data-report-panel="tuning" tabindex="0" hidden>
+              <div class="panel-head">
+                <p class="panel-kicker">04 / TUNING &amp; TESTS</p>
+                <h4>调参测试：改变 K、R、C、A 与频率，验证五条预期</h4>
+                <p>测试条件：R = 10 kΩ、C = 10 nF、A = 1.00 Vp、±15 V 理想运放模型。除非特别说明，输入频率取当前 f₀ = 1.592 kHz。以下数据由同一模型计算，可在上方“七点自动扫频”和 CSV 导出中复现。</p>
+              </div>
+
+              <div class="table-scroll">
+                <table class="spec-table compact">
+                  <caption>表 4-1　改变增益 K 时的工作点（f = f₀，R = 10 kΩ，C = 10 nF，A = 1.00 Vp）</caption>
+                  <thead>
+                    <tr><th>K</th><th>Q = 1/(3−K)</th><th>f₋₃dB</th><th>通带增益</th><th>f₀ 处 |H|</th><th>相移</th><th>输出 Vpp</th><th>现象</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="mono">1.000</td><td class="mono">0.500</td><td class="mono">1.024 kHz</td><td class="mono">0.000 dB</td><td class="mono">−6.021 dB</td><td class="mono">−90.0°</td><td class="mono">1.000 V</td><td>临界阻尼，无谐振峰</td></tr>
+                    <tr><td class="mono">1.586</td><td class="mono">0.707</td><td class="mono">1.592 kHz</td><td class="mono">+4.006 dB</td><td class="mono">+0.997 dB</td><td class="mono">−90.0°</td><td class="mono">2.243 V</td><td>巴特沃斯，最大平坦</td></tr>
+                    <tr><td class="mono">2.500</td><td class="mono">2.000</td><td class="mono">2.363 kHz</td><td class="mono">+7.959 dB</td><td class="mono">+13.979 dB</td><td class="mono">−90.0°</td><td class="mono">10.000 V</td><td>谐振峰明显，f<sub>r</sub> ≈ 1.489 kHz</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="table-scroll">
+                <table class="spec-table compact">
+                  <caption>表 4-2　默认参数下的七点扫频（R = 10 kΩ，C = 10 nF，K = 1.586，A = 1.00 Vp）</caption>
+                  <thead>
+                    <tr><th>f/f₀</th><th>频率</th><th>增益 |H|</th><th>相对通带</th><th>相移 φ</th><th>输出 Vpp</th><th>区域</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="mono">0.10</td><td class="mono">159.2 Hz</td><td class="mono">+4.006 dB</td><td class="mono">0.000 dB</td><td class="mono">−8.13°</td><td class="mono">3.172 V</td><td>通带</td></tr>
+                    <tr><td class="mono">0.25</td><td class="mono">397.9 Hz</td><td class="mono">+3.989 dB</td><td class="mono">−0.017 dB</td><td class="mono">−20.66°</td><td class="mono">3.166 V</td><td>通带</td></tr>
+                    <tr><td class="mono">0.50</td><td class="mono">795.8 Hz</td><td class="mono">+3.743 dB</td><td class="mono">−0.263 dB</td><td class="mono">−43.31°</td><td class="mono">3.078 V</td><td>通带</td></tr>
+                    <tr><td class="mono">1.00</td><td class="mono">1.592 kHz</td><td class="mono">+0.997 dB</td><td class="mono">−3.009 dB</td><td class="mono">−90.00°</td><td class="mono">2.243 V</td><td>f₀ 点</td></tr>
+                    <tr><td class="mono">2.00</td><td class="mono">3.183 kHz</td><td class="mono">−8.298 dB</td><td class="mono">−12.304 dB</td><td class="mono">−136.69°</td><td class="mono">0.769 V</td><td>过渡带</td></tr>
+                    <tr><td class="mono">5.00</td><td class="mono">7.958 kHz</td><td class="mono">−23.960 dB</td><td class="mono">−27.966 dB</td><td class="mono">−163.59°</td><td class="mono">0.127 V</td><td>阻带</td></tr>
+                    <tr><td class="mono">10.00</td><td class="mono">15.92 kHz</td><td class="mono">−35.994 dB</td><td class="mono">−40.000 dB</td><td class="mono">−171.87°</td><td class="mono">0.0317 V</td><td>阻带</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="r-grid-2">
+                <div class="r-block">
+                  <h5>五条预期与实测现象</h5>
+                  <ul class="r-list r-list-check">
+                    <li><strong>K 只改变 Q、通带增益与谐振峰，不改变 f₀。</strong>K 从 1.000 增至 2.500，Q 从 0.500 增至 2.000，通带增益从 0.000 dB 增至 +7.959 dB；f₀ 始终为 1.592 kHz。</li>
+                    <li><strong>K &gt; 1.586 后出现谐振峰。</strong>K = 2.500 时 f<sub>r</sub> ≈ 1.489 kHz，峰值增益 ×5.164（+14.260 dB）；K → 3 时 Q → ∞，电路进入自激边界，因此本设计把 K 限制在 2.500。</li>
+                    <li><strong>R、C 只移动 f₀，不改变曲线形状。</strong>R 从 10 kΩ 改为 20 kΩ，f₀ 降为 795.8 Hz；C 从 10 nF 改为 22 nF，f₀ 降为 723.4 Hz；固定 K 时 Q 与相对通带的曲线不变。</li>
+                    <li><strong>输入幅值只按比例缩放输出。</strong>A 从 1.00 Vp 翻倍到 2.00 Vp 时，输出 Vpp 翻倍，增益 dB、相位与 f₀ 均不变。</li>
+                    <li><strong>频率越高，衰减越快。</strong>远低于 f₀ 时增益趋近 K；10 f₀ 处相对通带正好下降 40.000 dB，体现二阶低通的 −40 dB/十倍频渐近斜率；f₀ 处相移恰为 −90°。</li>
+                  </ul>
+                </div>
+                <div class="r-block">
+                  <h5>复现步骤</h5>
+                  <ol class="r-steps">
+                    <li>点击“恢复默认”，此时 R = 10 kΩ、C = 10 nF、K = 1.586、A = 1.00 Vp、f<sub>in</sub> = f₀。</li>
+                    <li>把“输入幅值”改为 2.00 Vp，观察输出 Vpp 是否变为 2 倍，而 dB 与相位读数不变；随后恢复 1.00 Vp。</li>
+                    <li>依次点击“临界阻尼”“巴特沃斯”“高 Q 谐振”，比较示波器输出幅度、Bode 图 f₀ 附近形状与工作点解读中的 Q。</li>
+                    <li>在 K = 2.500 时点击“f = f₀”，记录输出 Vpp 与相移；再拖动输入频率，观察谐振峰两侧的幅度变化。</li>
+                    <li>切换到 R = 20 kΩ 或 C = 22 nF，确认 f₀ 读数与 Bode 图 f₀ 虚线同步平移，而 Q 不变。</li>
+                    <li>在“七点自动扫频”中点击每一行，核对示波器读数与表格一致；点击“导出 CSV”保存本次测试记录。</li>
+                  </ol>
+                  <div class="r-callout">
+                    <strong>测试结论：</strong>五条预期全部成立；页面中的 K 预设、滑块、表格与曲线使用同一组公式，没有出现视图之间的数值矛盾。</div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 05 设计结论 -->
+            <section class="report-panel" id="panel-conclusion" role="tabpanel" aria-labelledby="tab-conclusion" data-report-panel="conclusion" tabindex="0" hidden>
+              <div class="panel-head">
+                <p class="panel-kicker">05 / CONCLUSION</p>
+                <h4>设计结论：把抽象公式变成“看得见、拖得动、测得到”的实验</h4>
+                <p>本实验以二阶 Sallen–Key 有源低通滤波器为载体，完成了从理论推导、参数设计、交互实现到自动化测试的完整闭环。页面在纯静态条件下实时计算并绘制电路、波形、频响与测试数据，达到作业4对“网页版、交互式、动态仿真”的全部要求。</p>
+              </div>
+
+              <div class="r-grid-2">
+                <div class="r-block">
+                  <h5>主要收获</h5>
+                  <ul class="r-list r-list-check">
+                    <li><strong>理论层面：</strong>把传递函数、特征频率、品质因数、截止频率与谐振峰的关系真正联系起来；理解了为什么等值 RC 的单位增益 Sallen–Key 只能得到 Q = 0.5，而巴特沃斯响应需要 K ≈ 1.586。</li>
+                    <li><strong>工程层面：</strong>用参数预算约束输入幅度与增益上限，避免理想模型给出超出 ±15 V 电源轨的“漂亮但不可实现”的结果；用统一模型保证多个视图一致。</li>
+                    <li><strong>交互层面：</strong>把公式转化为可操作的控件：滑块、预设、跳转、表格行点击与 CSV 导出，让调参从“看结果”变成“做实验”。</li>
+                    <li><strong>方法层面：</strong>AI 工具适合承担重复编码、样式实现与自测脚本，但公式符号、参数边界和最终验收必须由人核对；域名守卫与部署策略同样需要用工程思维处理。</li>
+                  </ul>
+                </div>
+                <div class="r-block">
+                  <h5>不足与改进方向</h5>
+                  <ul class="r-list">
+                    <li><strong>理想化模型：</strong>未考虑运放增益带宽积、压摆率、输入失调、输出饱和、电阻电容容差与温度漂移；在 100 kHz 以上的高频段，真实 LM358 的闭环响应会明显偏离本页面的理想曲线。</li>
+                    <li><strong>拓扑扩展：</strong>可增加高通、带通、带阻切换，或改为可调 R1/R2、C1/C2 的通用 Sallen–Key，以观察非等值设计对 Q 的额外调节。</li>
+                    <li><strong>统计与实测：</strong>可加入蒙特卡洛容差分析，或导入 Multisim/示波器实测数据与页面理论曲线对比。</li>
+                    <li><strong>访问控制：</strong>当前为前端域名守卫；若需要“只能通过仓库访问”的强约束，应把源码放在私有仓库，并配合服务端鉴权、签名 URL 或带访问策略的静态托管，而不是仅依赖客户端校验。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="r-callout r-callout-wide">
+                <strong>总结：</strong>最终页面既是实验台，也是实验报告。它让二阶有源低通滤波器的“公式—参数—波形—数据”形成可操作的闭环；在课程作业之外，它也可以作为一个可复用的交互式教学示例，用于有源滤波器、频率响应与品质因数的直观演示。
+              </div>
+            </section>
+
+            <p class="report-footnote">注：以上表格数值对应“恢复默认”后的默认参数（R = 10 kΩ、C = 10 nF、K = 1.586、A = 1.00 Vp）。实验台的实时数据会随当前参数变化，二者使用同一传递函数模型。</p>
+          </div>
+        </div>
+      </section>
+
+
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <a class="brand brand-light" href="#top" aria-label="SK·LAB 回到顶部">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 40 40" width="40" height="40" role="presentation">
+                <rect x="1" y="1" width="38" height="38" rx="11" fill="#f2a541"></rect>
+                <path d="M8 22 C 12 10, 16 10, 20 20 S 28 30, 32 18" fill="none" stroke="#08141f" stroke-width="3.2" stroke-linecap="round"></path>
+                <circle cx="32" cy="18" r="2.7" fill="#08141f"></circle>
+              </svg>
+            </span>
+            <span class="brand-copy"><strong>SK·LAB</strong><small>Sallen–Key 交互仿真实验台</small></span>
+          </a>
+          <p>从传递函数到示波器，从调参到结论，全部在浏览器里实时完成。</p>
+        </div>
+        <nav class="footer-nav" aria-label="页脚导航">
+          <span>页面目录</span>
+          <a href="#workbench">实验台</a>
+          <a href="#response">频率特性</a>
+          <a href="#test">调参测试</a>
+          <a href="#report">实验档案</a>
+        </nav>
+        <div class="footer-meta">
+          <span>电子技术课程设计 · 作业4</span>
+          <span>2026-12-17</span>
+          <span class="footer-badge"><i class="domain-dot" aria-hidden="true"></i>仅在 pangxu.net 运行</span>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span>© 2026 pangxu.net · SK·LAB 课程作业</span>
+        <span>未经许可，请勿复制、转载或二次部署 · <a href="#top">回到顶部 ↑</a></span>
+      </div>
+    </footer>
+  </div>
+
+  <noscript>
+    <div class="noscript">本实验台需要启用 JavaScript 才能进行实时计算、波形绘制与参数调节。</div>
+  </noscript>
+
+  <script src="./assets/js/model.js" defer></script>
+  <script src="./assets/js/app.js" defer></script>
+</body>
+</html>
