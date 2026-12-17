@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#08141f">
-  <meta name="description" content="《电子技术课程设计》作业4：二阶 Sallen-Key 有源低通滤波器的网页版交互式动态仿真实验台，支持实时调参、示波器、Bode 图与七点自动扫频测试。">
+  <meta name="description" content="《电子技术课程设计》作业4：74LS161 四位同步二进制计数器与 74LS194 四位双向通用移位寄存器的网页版交互式动态仿真实验台。">
   <meta name="robots" content="noindex, nofollow">
-  <title>SK·LAB | 二阶 Sallen-Key 有源低通滤波器 · 交互仿真实验台</title>
+  <title>TTL·LAB | 74LS161 &amp; 74LS194 数字电路交互仿真实验台</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <style>
-    /* 域名守卫关键样式：内联，保证任何情况下都能立即隐藏实验台。 */
+    /* 域名守卫关键样式：内联，确保未授权域名下立即隐藏实验台。 */
     #domainGate { display: none; }
     html.domain-denied { background: #06111d; }
     html.domain-denied body { overflow: hidden; }
@@ -19,8 +19,8 @@
       display: flex !important; position: fixed; inset: 0; z-index: 9999;
       align-items: center; justify-content: center; padding: 24px;
       background:
-        radial-gradient(900px 520px at 78% 18%, rgba(224, 122, 47, 0.18), transparent 62%),
-        radial-gradient(820px 560px at 14% 82%, rgba(31, 157, 148, 0.18), transparent 60%),
+        radial-gradient(900px 520px at 78% 18%, rgba(79, 224, 160, 0.16), transparent 62%),
+        radial-gradient(820px 560px at 14% 82%, rgba(242, 165, 65, 0.17), transparent 60%),
         linear-gradient(155deg, #071523 0%, #08141f 45%, #040b14 100%);
       color: #f6f1e7;
       font-family: "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
@@ -38,7 +38,7 @@
     }
     #domainGate .gate-brand b {
       display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
-      background: #f2a541; color: #08141f; font-size: 20px; font-weight: 800; letter-spacing: 0;
+      background: #f2a541; color: #08141f; font-size: 17px; font-weight: 800; letter-spacing: 0;
     }
     #domainGate .gate-brand span { color: #8fa8be; font-weight: 500; letter-spacing: 0.08em; }
     #domainGate .gate-code {
@@ -77,10 +77,10 @@
       } catch (err) { hostOk = false; }
       try { frameOk = window.top === window.self; } catch (err2) { frameOk = false; }
       if (hostOk && frameOk) {
-        window.__SKLAB_DOMAIN_OK__ = true;
+        window.__TTLLAB_DOMAIN_OK__ = true;
         return;
       }
-      window.__SKLAB_DOMAIN_REASON__ = hostOk ? 'frame' : 'host';
+      window.__TTLLAB_DOMAIN_REASON__ = hostOk ? 'frame' : 'host';
       document.documentElement.classList.add('domain-denied');
       function paintGate() {
         var hostEl = document.getElementById('gateHost');
@@ -91,7 +91,7 @@
             ? '检测到页面被嵌入其他站点运行。为防止内容被复制或盗链，实验台已停止加载。'
             : '当前访问域名不在授权范围内，电路仿真与交互脚本已停止运行。请通过官方域名访问。';
         }
-        document.title = '访问受限 · SK·LAB 交互实验台';
+        document.title = '访问受限 · TTL·LAB 数字电路实验台';
       }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', paintGate);
@@ -106,12 +106,12 @@
 <body>
   <div id="domainGate" role="alert" aria-live="assertive">
     <div class="gate-card">
-      <div class="gate-brand"><b>∿</b> SK·LAB <span>/ ACCESS CONTROL</span></div>
+      <div class="gate-brand"><b>1</b> TTL·LAB <span>/ ACCESS CONTROL</span></div>
       <p class="gate-code">ERR_DOMAIN_NOT_ALLOWED</p>
       <h1>此实验台只在<br><em>pangxu.net</em> 运行</h1>
       <p class="gate-desc" id="gateDesc">当前访问域名不在授权范围内，电路仿真与交互脚本已停止运行。请通过官方域名访问。</p>
       <div class="gate-row"><span>当前访问域名</span><code id="gateHost">—</code></div>
-      <p class="gate-small">本页面是《电子技术课程设计》作业4 的交互仿真实验台，仅在授权域名下初始化。请通过下方官方地址访问。</p>
+      <p class="gate-small">本页面是《电子技术课程设计》作业4 的数字电路交互仿真实验台，仅在授权域名下初始化。请通过下方官方地址访问。</p>
       <a class="gate-link" id="gateOfficial" href="https://pangxu.net/" target="_top" rel="noopener">前往官方域名 pangxu.net <span aria-hidden="true">→</span></a>
     </div>
   </div>
@@ -121,23 +121,23 @@
 
     <header class="site-header" id="top">
       <div class="container header-inner">
-        <a class="brand" href="#top" aria-label="SK·LAB 回到顶部">
+        <a class="brand" href="#top" aria-label="TTL·LAB 回到顶部">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 40 40" width="40" height="40" role="presentation">
               <rect x="1" y="1" width="38" height="38" rx="11" fill="#f2a541"></rect>
-              <path d="M8 22 C 12 10, 16 10, 20 20 S 28 30, 32 18" fill="none" stroke="#08141f" stroke-width="3.2" stroke-linecap="round"></path>
-              <circle cx="32" cy="18" r="2.7" fill="#08141f"></circle>
+              <path d="M8 25 V17 H15 V25 H22 V13 H28 V25 H32" fill="none" stroke="#08141f" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"></path>
+              <circle cx="32" cy="25" r="2.5" fill="#08141f"></circle>
             </svg>
           </span>
           <span class="brand-copy">
-            <strong>SK·LAB</strong>
-            <small>电子技术课程设计 · 交互仿真</small>
+            <strong>TTL·LAB</strong>
+            <small>电子技术课程设计 · 数字单元电路</small>
           </span>
         </a>
         <nav class="site-nav" aria-label="页面导航">
           <a href="#workbench">实验台</a>
-          <a href="#response">频率特性</a>
-          <a href="#test">调参测试</a>
+          <a href="#tables">功能表</a>
+          <a href="#verify">测试要点</a>
           <a href="#report">实验档案</a>
         </nav>
         <div class="domain-badge" title="本页面仅授权在 pangxu.net 运行">
@@ -158,55 +158,62 @@
               <pattern id="heroDots" width="38" height="38" patternUnits="userSpaceOnUse">
                 <circle cx="1" cy="1" r="1" fill="rgba(190, 216, 240, 0.15)"></circle>
               </pattern>
-              <linearGradient id="heroFade" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#38b2a8" stop-opacity="0.26"></stop>
-                <stop offset="1" stop-color="#f2a541" stop-opacity="0.04"></stop>
-              </linearGradient>
               <radialGradient id="heroHalo" cx="50%" cy="50%" r="50%">
-                <stop offset="0" stop-color="#2fb3a6" stop-opacity="0.34"></stop>
+                <stop offset="0" stop-color="#2fb3a6" stop-opacity="0.32"></stop>
                 <stop offset="1" stop-color="#2fb3a6" stop-opacity="0"></stop>
               </radialGradient>
-              <linearGradient id="heroWave" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stop-color="#6aa9ff" stop-opacity="0.10"></stop>
-                <stop offset="0.45" stop-color="#78d8ce" stop-opacity="0.48"></stop>
-                <stop offset="1" stop-color="#f2a541" stop-opacity="0.66"></stop>
+              <radialGradient id="heroHalo2" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#f2a541" stop-opacity="0.18"></stop>
+                <stop offset="1" stop-color="#f2a541" stop-opacity="0"></stop>
+              </radialGradient>
+              <linearGradient id="heroBus" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#6aa9ff" stop-opacity="0.06"></stop>
+                <stop offset="0.45" stop-color="#58d9c9" stop-opacity="0.30"></stop>
+                <stop offset="1" stop-color="#4fe0a0" stop-opacity="0.55"></stop>
               </linearGradient>
             </defs>
             <rect width="1440" height="760" fill="url(#heroDots)"></rect>
-            <circle cx="1150" cy="330" r="390" fill="url(#heroHalo)"></circle>
+            <circle cx="1130" cy="320" r="390" fill="url(#heroHalo)"></circle>
+            <circle cx="260" cy="630" r="360" fill="url(#heroHalo2)"></circle>
             <g opacity="0.62">
-              <path d="M760 548 H1460" stroke="rgba(207, 228, 248, 0.14)" stroke-width="1"></path>
-              <path d="M760 430 H1460" stroke="rgba(207, 228, 248, 0.09)" stroke-width="1" stroke-dasharray="4 7"></path>
-              <path d="M760 312 H1460" stroke="rgba(207, 228, 248, 0.09)" stroke-width="1" stroke-dasharray="4 7"></path>
-              <path d="M820 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
-              <path d="M985 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
-              <path d="M1150 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
-              <path d="M1315 218 V 562" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1"></path>
+              <path d="M760 548 H1460" stroke="rgba(207, 228, 248, 0.13)" stroke-width="1"></path>
+              <path d="M760 430 H1460" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1" stroke-dasharray="4 7"></path>
+              <path d="M760 312 H1460" stroke="rgba(207, 228, 248, 0.08)" stroke-width="1" stroke-dasharray="4 7"></path>
+              <path d="M820 200 V 570" stroke="rgba(207, 228, 248, 0.07)" stroke-width="1"></path>
+              <path d="M985 200 V 570" stroke="rgba(207, 228, 248, 0.07)" stroke-width="1"></path>
+              <path d="M1150 200 V 570" stroke="rgba(207, 228, 248, 0.07)" stroke-width="1"></path>
+              <path d="M1315 200 V 570" stroke="rgba(207, 228, 248, 0.07)" stroke-width="1"></path>
             </g>
-            <path d="M-80 528 C 150 378, 306 664, 528 528 S 834 392, 1080 528 S 1380 640, 1560 478" fill="none" stroke="url(#heroWave)" stroke-width="2.2" stroke-linecap="round"></path>
-            <path d="M-80 560 C 160 438, 304 610, 528 560 S 842 498, 1080 560 S 1380 622, 1560 538" fill="none" stroke="rgba(242, 165, 65, 0.28)" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="2 8"></path>
-            <g transform="translate(1020 228)" fill="none" stroke="url(#heroFade)" stroke-width="1.3">
-              <circle cx="0" cy="0" r="42"></circle>
-              <circle cx="0" cy="0" r="84" opacity="0.7"></circle>
-              <circle cx="0" cy="0" r="126" opacity="0.42"></circle>
-              <path d="M-178 0 H178 M0 -178 V178" opacity="0.55"></path>
+            <!-- 装饰用数字方波 -->
+            <path d="M780 420 H850 V 330 H920 V 420 H990 V 330 H1060 V 420 H1130 V 246 H1200 V 420 H1270 V 330 H1340 V 420 H1460" fill="none" stroke="url(#heroBus)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M790 470 H870 V 520 H950 V 470 H1030 V 520 H1110 V 470 H1190 V 520 H1270 V 470 H1350 V 520 H1440" fill="none" stroke="rgba(242, 165, 65, 0.22)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path>
+            <g fill="none" stroke="rgba(143, 213, 202, 0.22)" stroke-width="1.3">
+              <rect x="910" y="206" width="318" height="260" rx="18"></rect>
+              <rect x="936" y="232" width="266" height="208" rx="12"></rect>
+            </g>
+            <g fill="#4fe0a0">
+              <circle cx="940" cy="236" r="3.5" opacity="0.9"></circle>
+              <circle cx="980" cy="236" r="3.5" opacity="0.45"></circle>
+              <circle cx="1020" cy="236" r="3.5" opacity="0.25"></circle>
+              <circle cx="1060" cy="236" r="3.5" opacity="0.7"></circle>
             </g>
             <g fill="#d6e8f7" opacity="0.5" font-family="ui-monospace, Consolas, monospace" font-size="11">
-              <text x="1150" y="602">f₀</text>
-              <text x="818" y="602">0.1 f₀</text>
-              <text x="1372" y="602">10 f₀</text>
+              <text x="928" y="248">Q3</text>
+              <text x="1116" y="248">Q0</text>
+              <text x="1198" y="492">CLK</text>
             </g>
           </svg>
         </div>
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-pill">实验 04</span><span>模拟电子技术 · 单元电路</span></p>
-            <h1 id="heroTitle">二阶 <em>Sallen–Key</em><br><span>有源低通滤波器</span></h1>
-            <p class="hero-lead">给输入一个正弦，看看电容与运算放大器如何把高频悄悄拿走。电路、示波器、Bode 图与调参数据，全部在浏览器里实时求解。</p>
+            <p class="eyebrow"><span class="eyebrow-pill">实验 04</span><span>数字单元电路 · 74 系列 TTL</span></p>
+            <h1 id="heroTitle"><span class="hero-line-one">74LS161 <em>&amp;</em> 74LS194</span><span class="hero-line-two">数字计数器与移位寄存器</span></h1>
+            <p class="hero-lead">从 74LS161 的十六进制计数，到 74LS194 的双向移位：拨动开关、给出上升沿，看着 LED、七段数码管与时序波形同步变化。</p>
             <div class="hero-tags" aria-label="项目特点">
-              <span>纯前端 · 零依赖</span>
-              <span>SVG + Canvas 实时绘制</span>
-              <span>七点自动扫频</span>
+              <span>功能表逐项可验证</span>
+              <span>自动时钟 / 单步上升沿</span>
+              <span>Canvas 时序波形</span>
+              <span>纯静态 · 零依赖</span>
             </div>
             <div class="hero-actions">
               <a class="btn btn-primary" href="#workbench">进入实验台 <span aria-hidden="true">↓</span></a>
@@ -215,550 +222,853 @@
             <p class="hero-meta">《电子技术课程设计》作业4 · 网页版 · 交互式 · 动态仿真</p>
           </div>
 
-          <aside class="hero-panel" aria-label="实时工作点摘要">
+          <aside class="hero-panel" aria-label="当前芯片状态摘要">
             <div class="hero-panel-top">
-              <span><i class="live-dot" aria-hidden="true"></i>LIVE · 实时工作点</span>
-              <span class="mono">2026.12.17</span>
+              <span><i class="live-dot" aria-hidden="true"></i>LIVE · 当前观测</span>
+              <span class="mono" id="heroChipTag">74LS161</span>
             </div>
             <div class="hero-main">
-              <p class="hero-main-label">当前幅值增益 <span>|H(f<sub>in</sub>)|</span></p>
-              <p class="hero-gain" id="heroGainDb"><span class="num">+0.997</span><span class="unit">dB</span></p>
-              <p class="hero-gain-sub" id="heroGainSub">×1.122 · φ −90.0° · f/f₀ 1.000</p>
+              <p class="hero-main-label" id="heroValueLabel">Q3…Q0 输出</p>
+              <p class="hero-gain" id="heroValue">0000</p>
+              <p class="hero-gain-sub" id="heroValueSub">DEC 0 · HEX 0x0</p>
             </div>
             <div class="hero-stats">
               <div class="hero-stat">
-                <span>特征频率 f₀</span>
-                <strong id="heroF0"><span class="num">1.592</span><span class="unit">kHz</span></strong>
+                <span>时钟源</span>
+                <strong id="heroClock">自动 · 2.0 Hz</strong>
               </div>
               <div class="hero-stat">
-                <span>−3 dB 截止频率</span>
-                <strong id="heroF3"><span class="num">1.592</span><span class="unit">kHz</span></strong>
-              </div>
-              <div class="hero-stat">
-                <span>品质因数 Q</span>
-                <strong id="heroQ"><span class="num">0.707</span></strong>
-              </div>
-              <div class="hero-stat">
-                <span>通带增益 K</span>
-                <strong id="heroK"><span class="num">1.586</span></strong>
+                <span id="heroAuxLabel">RCO 进位</span>
+                <strong id="heroAuxValue">0</strong>
               </div>
             </div>
+            <p class="hero-next" id="heroNext">下一上升沿：加 1 计数。</p>
             <div class="hero-panel-foot">
-              <span>模型范围 1 Hz – 2 MHz</span>
-              <span>相位以输入为参考</span>
+              <span>上升沿触发</span>
+              <span>逻辑电平实时更新</span>
             </div>
           </aside>
         </div>
       </section>
 
-      <!-- ============================================================
-           01 / 实验台
+            <!-- ============================================================
+           实验台
            ============================================================ -->
       <section class="section workbench" id="workbench">
         <div class="container">
           <header class="section-head">
             <p class="section-kicker"><span>实验台</span><i aria-hidden="true"></i>WORKBENCH</p>
-            <h2>把传递函数，变成可以拖动的实验</h2>
-            <p class="section-lead">左边是等值 RC 的 Sallen–Key 拓扑，右边是五个可调参数。改变任意一个值，电路标注、示波器、Bode 图与测试表都会在同一帧刷新。</p>
+            <h2>先做功能测试，再让计数器跑起来</h2>
+            <p class="section-lead">74LS161 与 74LS194 都来自课程作业3的功能测试与计数器实验。拨动 CLR、LOAD、ENP、ENT 等信号，给出一个上升沿，LED、七段显示、次态说明与时序波形会依据同一套逻辑模型同步更新。</p>
           </header>
 
-          <div class="workbench-grid">
-            <div class="workbench-left">
-            <!-- 电路图 -->
-            <article class="card circuit-card" aria-labelledby="circuitTitle">
-              <header class="card-head">
-                <div>
-                  <p class="card-kicker">01 / 电路原理图</p>
-                  <h3 class="card-title" id="circuitTitle">等值 RC · 同相放大</h3>
-                </div>
-                <div class="chip-row" aria-label="模型假设">
-                  <span class="tag">理想运放</span>
-                  <span class="tag">±15 V</span>
-                  <span class="tag tag-amber">R1 = R2，C1 = C2</span>
-                </div>
-              </header>
-
-              <div class="schematic-wrap">
-                <svg class="schematic" viewBox="0 0 820 450" role="img" aria-labelledby="schTitle schDesc">
-                  <title id="schTitle">二阶 Sallen-Key 有源低通滤波器原理图</title>
-                  <desc id="schDesc">Sallen-Key 二阶有源低通滤波器原理图。R1 = R2 = 10 kΩ，C1 = C2 = 10 nF，Rf = 10 kΩ，Rg = 17.06 kΩ，同相放大倍数 K = 1.586；输入 f = 1.592 kHz，特征频率 f0 = 1.592 kHz。</desc>
-
-                  <!-- 主信号通路 -->
-                  <g class="sch-wire">
-                    <path d="M 48 220 H 100"></path>
-                    <path d="M 200 220 H 300"></path>
-                    <path d="M 400 220 H 470"></path>
-                    <path d="M 470 220 V 174 H 560"></path>
-                    <path d="M 706 220 H 780"></path>
-                  </g>
-
-                  <!-- C1 反馈支路（青色） -->
-                  <g class="sch-wire sch-wire-sense">
-                    <path d="M 262 220 V 111 H 456"></path>
-                    <path d="M 474 111 H 742 V 220"></path>
-                  </g>
-                  <g class="cap sch-cap-sense" aria-hidden="true">
-                    <path d="M 456 92 V 130"></path>
-                    <path d="M 474 92 V 130"></path>
-                  </g>
-                  <text class="sch-label sch-name" x="465" y="61" text-anchor="middle">C1</text>
-                  <text class="sch-label sch-value sch-value-sense" id="schC1" x="465" y="79" text-anchor="middle">10 nF</text>
-
-                  <!-- C2 旁路支路 -->
-                  <g class="sch-wire sch-wire-sense">
-                    <path d="M 470 220 V 280"></path>
-                    <path d="M 470 296 V 352"></path>
-                  </g>
-                  <g class="cap sch-cap-sense" aria-hidden="true">
-                    <path d="M 448 280 H 492"></path>
-                    <path d="M 448 296 H 492"></path>
-                  </g>
-                  <text class="sch-label sch-name" x="438" y="284" text-anchor="end">C2</text>
-                  <text class="sch-label sch-value sch-value-sense" id="schC2" x="438" y="302" text-anchor="end">10 nF</text>
-
-                  <!-- R1 / R2 -->
-                  <g class="resistor" aria-hidden="true">
-                    <path d="M 100 220 L 108 211 L 120 229 L 132 211 L 144 229 L 156 211 L 168 229 L 180 211 L 192 229 L 200 220"></path>
-                    <path d="M 300 220 L 308 211 L 320 229 L 332 211 L 344 229 L 356 211 L 368 229 L 380 211 L 392 229 L 400 220"></path>
-                  </g>
-                  <text class="sch-label sch-name" x="150" y="181" text-anchor="middle">R1</text>
-                  <text class="sch-label sch-value" id="schR1" x="150" y="198" text-anchor="middle">10 kΩ</text>
-                  <text class="sch-label sch-name" x="350" y="181" text-anchor="middle">R2</text>
-                  <text class="sch-label sch-value" id="schR2" x="350" y="198" text-anchor="middle">10 kΩ</text>
-
-                  <!-- 输入、输出端子与标注 -->
-                  <circle class="sch-terminal sch-terminal-in" cx="44" cy="220" r="4.6"></circle>
-                  <circle class="sch-terminal sch-terminal-out" cx="780" cy="220" r="4.6"></circle>
-                  <text class="sch-label sch-name" x="44" y="199" text-anchor="middle">Vin</text>
-                  <text class="sch-label sch-name" x="780" y="199" text-anchor="end">Vout</text>
-                  <text class="sch-small" id="schVin" x="14" y="254" text-anchor="start">1.00 Vp · 1.592 kHz</text>
-
-                  <!-- 运放 -->
-                  <path class="opamp" d="M 560 146 L 706 220 L 560 294 Z"></path>
-                  <g class="opamp-signs" aria-hidden="true">
-                    <path d="M 580 174 H 594 M 587 167 V 181"></path>
-                    <path d="M 580 268 H 594"></path>
-                  </g>
-                  <text class="opamp-name" x="612" y="214" text-anchor="middle">OP1</text>
-                  <text class="opamp-model" x="612" y="231" text-anchor="middle">LM358</text>
-                  <text class="sch-small" id="schK" x="560" y="132" text-anchor="start">K = 1.586</text>
-
-                  <!-- 增益设定网络：Rf、Rg -->
-                  <g class="sch-wire sch-wire-gain">
-                    <path d="M 560 268 H 530 V 332"></path>
-                    <path d="M 530 332 H 578"></path>
-                    <path d="M 678 332 H 742 V 220"></path>
-                    <path d="M 530 332 V 348"></path>
-                    <path d="M 530 400 V 412"></path>
-                  </g>
-                  <g class="resistor sch-resistor-gain" aria-hidden="true">
-                    <path d="M 578 332 L 586 323 L 598 341 L 610 323 L 622 341 L 634 323 L 646 341 L 658 323 L 670 341 L 678 332"></path>
-                    <path d="M 530 348 L 521 354 L 539 364 L 521 374 L 539 384 L 521 394 L 530 400"></path>
-                  </g>
-                  <text class="sch-label sch-name sch-name-gain" x="628" y="301" text-anchor="middle">Rf</text>
-                  <text class="sch-label sch-value sch-value-gain" id="schRf" x="628" y="318" text-anchor="middle">10 kΩ</text>
-                  <text class="sch-label sch-name sch-name-gain" x="514" y="373" text-anchor="end">Rg</text>
-                  <text class="sch-label sch-value sch-value-gain" id="schRg" x="514" y="391" text-anchor="end">17.06 kΩ</text>
-
-                  <!-- 节点 -->
-                  <circle class="sch-dot" cx="262" cy="220" r="4.2"></circle>
-                  <circle class="sch-dot" cx="470" cy="220" r="4.2"></circle>
-                  <circle class="sch-dot" cx="742" cy="220" r="4.2"></circle>
-                  <circle class="sch-dot sch-dot-gain" cx="530" cy="332" r="4.2"></circle>
-                  <text class="sch-small" x="262" y="247" text-anchor="middle">A</text>
-                  <text class="sch-small" x="458" y="239" text-anchor="end">B</text>
-
-                  <!-- 接地 -->
-                  <g class="ground" aria-hidden="true">
-                    <path d="M 452 352 H 488 M 459 359 H 481 M 465 366 H 475"></path>
-                    <path d="M 514 412 H 546 M 521 419 H 539 M 526 426 H 534"></path>
-                  </g>
-                  <text class="sch-supply" x="804" y="28" text-anchor="end">U = ±15 V · 理想小信号模型</text>
-                  <text class="sch-flow" x="58" y="430" text-anchor="start">输入 → RC 低通网络 → 同相放大 → 输出</text>
-                </svg>
-              </div>
-              <p class="scroll-hint">← 左右滑动查看完整电路图 →</p>
-
-              <div class="formula-strip">
-                <div class="formula-chip">
-                  <span>传递函数</span>
-                  <code>H(s) = K / [1 + (3−K)RCs + (RCs)²]</code>
-                </div>
-                <div class="formula-chip">
-                  <span>设计关系</span>
-                  <code>f₀ = 1/(2πRC) · Q = 1/(3−K) · K = 1 + Rf/Rg</code>
-                </div>
-              </div>
-            </article>
-
-            <!-- 原理与步骤 -->
-            <article class="card principle-card" aria-labelledby="principleTitle">
-              <header class="card-head">
-                <div>
-                  <p class="card-kicker">附 / 原理与步骤</p>
-                  <h3 class="card-title" id="principleTitle">从节点方程到 f₀ 与 Q</h3>
-                </div>
-                <span class="tag tag-teal">4 步实验法</span>
-              </header>
-              <div class="principle-grid">
-                <div class="derive-block">
-                  <h4>原理：三行推导</h4>
-                  <ol class="derive-list">
-                    <li><span>1</span><p>对节点 A、B 列 KCL，并利用同相放大器 <em>V<sub>out</sub> = K·V<sub>B</sub></em> 消去中间变量。</p></li>
-                    <li><span>2</span><p>代入 <em>R1 = R2 = R</em>、<em>C1 = C2 = C</em>，分母化为 <em>1 + (3−K)RCs + (RCs)²</em>。</p></li>
-                    <li><span>3</span><p>与标准二阶系统对比，直接读出 <em>f₀ = 1/(2πRC)</em>、<em>Q = 1/(3−K)</em>；<em>K &lt; 3</em> 才稳定。</p></li>
-                  </ol>
-                  <div class="derive-formula">
-                    <code>H(s) = K / [1 + (3−K)RCs + (RCs)²]</code>
-                    <span>f₀ = 1/(2πRC)　·　Q = 1/(3−K)　·　ζ = (3−K)/2</span>
-                  </div>
-                </div>
-                <div class="procedure-block">
-                  <h4>步骤：四步实验法</h4>
-                  <ol class="procedure-list">
-                    <li><span>01</span><div><strong>对齐 f₀</strong>恢复默认后点击 <em>f₀</em> 跳转，记录输入/输出 Vpp 与 −90° 相移。</div></li>
-                    <li><span>02</span><div><strong>只改 K</strong>切换临界阻尼、巴特沃斯与高 Q 预设，观察 Q 与谐振峰。</div></li>
-                    <li><span>03</span><div><strong>只改 R、C</strong>拖动电阻或电容，确认 f₀ 平移而 Q 不变。</div></li>
-                    <li><span>04</span><div><strong>扫频验证</strong>点击七点测试表的任意行，或用 <em>10 f₀</em> 验证 −40 dB/十倍频。</div></li>
-                  </ol>
-                </div>
-              </div>
-            </article>
-            </div>
-
-            <!-- 参数调节 -->
-            <aside class="card control-card" id="controlPanel" aria-labelledby="controlTitle">
-              <header class="card-head">
-                <div>
-                  <p class="card-kicker">02 / 参数调节</p>
-                  <h3 class="card-title" id="controlTitle">拖动参数，即时看到响应</h3>
-                </div>
-                <button type="button" class="btn-mini" id="btnReset">恢复默认</button>
-              </header>
-
-              <div class="preset-block">
-                <span class="mini-label">增益 K 快捷预设</span>
-                <div class="preset-row" role="group" aria-label="增益快捷预设">
-                  <button type="button" class="preset-btn" data-preset="1" aria-pressed="false">临界阻尼<small>K = 1.000</small></button>
-                  <button type="button" class="preset-btn" data-preset="1.586" aria-pressed="false">巴特沃斯<small>K = 1.586</small></button>
-                  <button type="button" class="preset-btn" data-preset="2.5" aria-pressed="false">高 Q 谐振<small>K = 2.500</small></button>
-                </div>
-              </div>
-
-              <div class="control-group">
-                <div class="group-head"><span>信号源</span><span class="group-tag">SOURCE</span></div>
-
-                <div class="control-row">
-                  <div class="control-label">
-                    <label for="ctrlF">输入频率 <i>f<sub>in</sub></i></label>
-                    <output class="value-pill" id="valF" for="ctrlF">1.592 kHz</output>
-                  </div>
-                  <input class="range range-source" type="range" id="ctrlF" min="0" max="1000" step="0.001" value="666" aria-label="输入频率，对数刻度">
-                  <div class="range-ends"><span>1 Hz</span><span>2 MHz · 对数</span></div>
-                </div>
-
-                <div class="control-row">
-                  <div class="control-label">
-                    <label for="ctrlA">输入幅值 <i>A</i></label>
-                    <output class="value-pill" id="valA" for="ctrlA">1.00 Vp</output>
-                  </div>
-                  <input class="range range-source" type="range" id="ctrlA" min="0.1" max="2" step="0.01" value="1" aria-label="输入幅值，峰值电压">
-                  <div class="range-ends"><span>0.10 Vp</span><span>2.00 Vp</span></div>
-                </div>
-              </div>
-
-              <div class="control-group">
-                <div class="group-head"><span>滤波器参数</span><span class="group-tag">FILTER</span></div>
-
-                <div class="control-row">
-                  <div class="control-label">
-                    <label for="ctrlR">电阻 <i>R</i> <small>R1 = R2</small></label>
-                    <output class="value-pill" id="valR" for="ctrlR">10 kΩ</output>
-                  </div>
-                  <input class="range range-filter" type="range" id="ctrlR" min="0" max="48" step="1" value="24" aria-label="电阻 R1 与 R2 的阻值，E24 序列">
-                  <div class="range-ends"><span>1 kΩ</span><span>100 kΩ · E24</span></div>
-                </div>
-
-                <div class="control-row">
-                  <div class="control-label">
-                    <label for="ctrlC">电容 <i>C</i> <small>C1 = C2</small></label>
-                    <output class="value-pill" id="valC" for="ctrlC">10 nF</output>
-                  </div>
-                  <input class="range range-filter" type="range" id="ctrlC" min="0" max="24" step="1" value="12" aria-label="电容 C1 与 C2 的容值，E12 序列">
-                  <div class="range-ends"><span>1 nF</span><span>100 nF · E12</span></div>
-                </div>
-
-                <div class="control-row control-row-k">
-                  <div class="control-label">
-                    <label for="ctrlK">同相增益 <i>K</i> <small>Rf = 10 kΩ</small></label>
-                    <output class="value-pill value-amber" id="valK" for="ctrlK">1.586</output>
-                  </div>
-                  <input class="range range-gain" type="range" id="ctrlK" min="1" max="2.5" step="0.001" value="1.586" aria-label="同相放大增益 K">
-                  <div class="range-ends"><span>K = 1.000</span><span>K = 2.500</span></div>
-                  <p class="control-hint" id="hintK">Q = 0.707 · Rg = 17.06 kΩ</p>
-                </div>
-              </div>
-
-              <div class="quick-jump">
-                <span class="mini-label">频率快捷跳转</span>
-                <div class="jump-row" role="group" aria-label="频率快捷跳转">
-                  <button type="button" class="chip-btn" data-freq-mode="0.1f0">0.1 f₀</button>
-                  <button type="button" class="chip-btn" data-freq-mode="f0">f₀</button>
-                  <button type="button" class="chip-btn" data-freq-mode="f3">f₋₃dB</button>
-                  <button type="button" class="chip-btn" data-freq-mode="10f0">10 f₀</button>
-                </div>
-              </div>
-
-              <p class="control-foot">所有数值在浏览器本地实时计算，不上传服务器。K &lt; 3 时电路保持稳定。</p>
-            </aside>
+          <div class="chip-tabs" role="tablist" aria-label="选择数字芯片">
+            <button class="chip-tab is-active" id="chipTab161" role="tab" type="button" aria-selected="true" aria-controls="panel161" tabindex="0" data-chip-tab="161">
+              <span class="chip-tab-index">01</span>
+              <span class="chip-tab-copy"><strong>74LS161</strong><small>四位同步二进制计数器</small></span>
+              <span class="chip-tab-tag">计数 / 置数 / 清零</span>
+            </button>
+            <button class="chip-tab" id="chipTab194" role="tab" type="button" aria-selected="false" aria-controls="panel194" tabindex="-1" data-chip-tab="194">
+              <span class="chip-tab-index">02</span>
+              <span class="chip-tab-copy"><strong>74LS194</strong><small>四位双向通用移位寄存器</small></span>
+              <span class="chip-tab-tag">保持 / 右移 / 左移 / 置数</span>
+            </button>
           </div>
 
-          <!-- 示波器 -->
-          <article class="card scope-card" aria-labelledby="scopeTitle">
-            <header class="card-head scope-card-head">
+          <!-- 74LS161 -->
+          <section class="chip-panel is-active" id="panel161" role="tabpanel" aria-labelledby="chipTab161" data-chip-panel="161">
+            <div class="workbench-grid">
+              <article class="card schematic-card" aria-labelledby="sch161CardTitle">
+                <header class="card-head">
+                  <div>
+                    <p class="card-kicker">原理图 · 74LS161</p>
+                    <h3 class="card-title" id="sch161CardTitle">四位同步二进制计数器</h3>
+                  </div>
+                  <div class="chip-row" aria-label="器件特点">
+                    <span class="tag">TTL 5 V</span>
+                    <span class="tag">上升沿触发</span>
+                    <span class="tag tag-teal">CLR 异步 · LOAD 同步</span>
+                  </div>
+                </header>
+
+                <div class="schematic-wrap">
+                  <svg class="schematic" viewBox="0 0 900 500" role="img" aria-labelledby="sch161Title sch161Desc">
+                    <title id="sch161Title">74LS161 四位同步二进制计数器功能测试电路</title>
+                    <desc id="sch161Desc">74LS161 功能测试电路：CLR、LOAD、ENP、ENT 和 CLK 接控制信号，D0 到 D3 接并行数据，Q3 到 Q0 与 RCO 接 LED 指示。当前 Q3..Q0 为 0000。</desc>
+
+                    <!-- 电源与地 -->
+                    <g class="sch-wire">
+                      <path d="M 440 85 V 58"></path>
+                      <path d="M 440 430 V 462"></path>
+                    </g>
+                    <text class="sch-note" x="440" y="46" text-anchor="middle">+5 V</text>
+                    <text class="sch-pin-num" x="428" y="73" text-anchor="end">16</text>
+                    <text class="sch-pin-num" x="428" y="446" text-anchor="end">8</text>
+                    <g class="ground" aria-hidden="true">
+                      <path d="M 426 462 H 454 M 432 468 H 448 M 437 474 H 443"></path>
+                    </g>
+                    <text class="sch-note" x="466" y="471">GND</text>
+
+                    <!-- 芯片本体 -->
+                    <rect class="sch-ic" x="310" y="85" width="260" height="345" rx="10"></rect>
+                    <text class="sch-ic-name" x="440" y="113" text-anchor="middle">74LS161</text>
+                    <text class="sch-ic-sub" x="440" y="131" text-anchor="middle">四位同步二进制计数器</text>
+
+                    <!-- 输入连线 -->
+                    <g class="sch-wire">
+                      <path d="M 250 162 H 310"></path>
+                      <path d="M 250 192 H 310"></path>
+                      <path d="M 250 224 H 310"></path>
+                      <path d="M 250 248 H 310"></path>
+                      <path d="M 250 272 H 310"></path>
+                      <path d="M 250 296 H 310"></path>
+                      <path d="M 250 335 H 310"></path>
+                      <path d="M 250 365 H 310"></path>
+                      <path d="M 250 395 H 310"></path>
+                    </g>
+                    <!-- 输出连线 -->
+                    <g class="sch-wire">
+                      <path d="M 570 162 H 660"></path>
+                      <path d="M 570 195 H 660"></path>
+                      <path d="M 570 228 H 660"></path>
+                      <path d="M 570 261 H 660"></path>
+                      <path d="M 570 360 H 660"></path>
+                    </g>
+
+                    <!-- 左侧输入引脚 -->
+                    <g class="sch-pins">
+                      <text class="sch-pin-num" x="320" y="166">1</text><text class="sch-pin-name" x="338" y="166">CLR</text>
+                      <text class="sch-pin-num" x="320" y="196">2</text><text class="sch-pin-name" x="338" y="196">CLK</text>
+                      <text class="sch-pin-num" x="320" y="228">3</text><text class="sch-pin-name" x="338" y="228">D0</text>
+                      <text class="sch-pin-num" x="320" y="252">4</text><text class="sch-pin-name" x="338" y="252">D1</text>
+                      <text class="sch-pin-num" x="320" y="276">5</text><text class="sch-pin-name" x="338" y="276">D2</text>
+                      <text class="sch-pin-num" x="320" y="300">6</text><text class="sch-pin-name" x="338" y="300">D3</text>
+                      <text class="sch-pin-num" x="320" y="339">7</text><text class="sch-pin-name" x="338" y="339">ENP</text>
+                      <text class="sch-pin-num" x="320" y="369">9</text><text class="sch-pin-name" x="338" y="369">LOAD</text>
+                      <text class="sch-pin-num" x="320" y="399">10</text><text class="sch-pin-name" x="338" y="399">ENT</text>
+                    </g>
+                    <!-- 右侧输出引脚 -->
+                    <g class="sch-pins">
+                      <text class="sch-pin-name" x="548" y="166" text-anchor="end">Q3</text><text class="sch-pin-num" x="558" y="166">11</text>
+                      <text class="sch-pin-name" x="548" y="199" text-anchor="end">Q2</text><text class="sch-pin-num" x="558" y="199">12</text>
+                      <text class="sch-pin-name" x="548" y="232" text-anchor="end">Q1</text><text class="sch-pin-num" x="558" y="232">13</text>
+                      <text class="sch-pin-name" x="548" y="265" text-anchor="end">Q0</text><text class="sch-pin-num" x="558" y="265">14</text>
+                      <text class="sch-pin-name" x="548" y="364" text-anchor="end">RCO</text><text class="sch-pin-num" x="558" y="364">15</text>
+                    </g>
+
+                    <!-- CLR 信号盒 -->
+                    <g class="sch-io" data-sch-signal="clr">
+                      <rect x="100" y="147" width="150" height="30" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="159">CLR</text>
+                      <text class="sch-io-sub" x="111" y="171">异步清零 · 低有效</text>
+                      <text class="sch-io-val" x="240" y="166" text-anchor="end" data-sch-val>1</text>
+                    </g>
+                    <!-- CLK 信号盒 -->
+                    <g class="sch-io sch-io-clock" data-sch-clock>
+                      <rect x="100" y="177" width="150" height="28" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="189">CLK</text>
+                      <text class="sch-io-sub" x="111" y="200">上升沿触发</text>
+                      <text class="sch-io-val sch-io-mode-val" x="240" y="194" text-anchor="end" data-sch-clock-val>自动</text>
+                    </g>
+                    <!-- 并行数据 D0..D3 -->
+                    <g class="sch-io sch-io-bit" data-sch-bit="d0">
+                      <rect x="150" y="214" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="228">D0</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="228" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="d1">
+                      <rect x="150" y="238" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="252">D1</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="252" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="d2">
+                      <rect x="150" y="262" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="276">D2</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="276" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="d3">
+                      <rect x="150" y="286" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="300">D3</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="300" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <!-- ENP / LOAD / ENT -->
+                    <g class="sch-io" data-sch-signal="enp">
+                      <rect x="100" y="322" width="150" height="26" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="333">ENP</text>
+                      <text class="sch-io-sub" x="111" y="343">计数使能 · 高有效</text>
+                      <text class="sch-io-val" x="240" y="339" text-anchor="end" data-sch-val>1</text>
+                    </g>
+                    <g class="sch-io" data-sch-signal="load">
+                      <rect x="100" y="352" width="150" height="26" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="363">LOAD</text>
+                      <text class="sch-io-sub" x="111" y="373">同步置数 · 低有效</text>
+                      <text class="sch-io-val" x="240" y="369" text-anchor="end" data-sch-val>1</text>
+                    </g>
+                    <g class="sch-io" data-sch-signal="ent">
+                      <rect x="100" y="382" width="150" height="26" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="393">ENT</text>
+                      <text class="sch-io-sub" x="111" y="403">计数使能 · 高有效</text>
+                      <text class="sch-io-val" x="240" y="399" text-anchor="end" data-sch-val>1</text>
+                    </g>
+
+                    <!-- 输出 LED -->
+                    <g class="sch-leds">
+                      <circle class="sch-led" data-sch-led="q3" cx="674" cy="162" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="166">Q3</text>
+                      <circle class="sch-led" data-sch-led="q2" cx="674" cy="195" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="199">Q2</text>
+                      <circle class="sch-led" data-sch-led="q1" cx="674" cy="228" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="232">Q1</text>
+                      <circle class="sch-led" data-sch-led="q0" cx="674" cy="261" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="265">Q0</text>
+                      <circle class="sch-led" data-sch-led="rco" cx="674" cy="360" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="364">RCO</text>
+                    </g>
+
+                    <text class="sch-note" x="440" y="489" text-anchor="middle">A–D 对应 D0–D3；QA–QD 对应 Q0–Q3 · DIP-16 引脚号</text>
+                  </svg>
+                </div>
+                <p class="scroll-hint">← 左右滑动查看完整电路图 →</p>
+
+                <div class="formula-strip">
+                  <div class="formula-chip">
+                    <span>计数条件</span>
+                    <code>ENP = ENT = 1 时，Q⁺ = Q + 1（模 16）</code>
+                  </div>
+                  <div class="formula-chip">
+                    <span>进位输出</span>
+                    <code>RCO = ENT · Q3 · Q2 · Q1 · Q0</code>
+                  </div>
+                </div>
+                <div class="schematic-extra">
+                  <div class="extra-block">
+                    <span class="extra-tag">建议测试顺序</span>
+                    <ol class="extra-steps">
+                      <li><b>清零</b>CLR=0，确认 Q=0000</li>
+                      <li><b>置数</b>LOAD=0、D=1010，单步</li>
+                      <li><b>计数</b>ENP=ENT=1，切换自动</li>
+                      <li><b>保持 / 进位</b>ENP=0 再单步；Q=1111 时看 RCO</li>
+                    </ol>
+                  </div>
+                  <div class="extra-block">
+                    <span class="extra-tag">逻辑速记</span>
+                    <ul class="extra-list">
+                      <li>CLR 异步清零，不等待时钟；LOAD 同步置数，不受 ENP、ENT 影响。</li>
+                      <li>仅在 LOAD=1 且 ENP=ENT=1 时，上升沿让 Q 加 1（模 16）。</li>
+                      <li>RCO 是组合输出：只在 Q=1111 且 ENT=1 时为 1。</li>
+                    </ul>
+                  </div>
+                </div>
+              </article>
+
+              <aside class="card control-card" aria-labelledby="ctrl161Title">
+                <header class="card-head">
+                  <div>
+                    <p class="card-kicker">输入与控制 · 74LS161</p>
+                    <h3 class="card-title" id="ctrl161Title">拨动开关，给出上升沿</h3>
+                  </div>
+                  <button type="button" class="btn-mini" data-action="reset">恢复默认</button>
+                </header>
+
+                <div class="preset-block">
+                  <span class="mini-label">快速预设</span>
+                  <div class="preset-row">
+                    <button type="button" class="preset-btn" data-preset="clear">清零<small>CLR = 0</small></button>
+                    <button type="button" class="preset-btn" data-preset="load1010">置数 1010<small>LOAD = 0</small></button>
+                    <button type="button" class="preset-btn" data-preset="count">连续计数<small>ENP = ENT = 1</small></button>
+                    <button type="button" class="preset-btn" data-preset="hold">保持<small>ENP = 0</small></button>
+                  </div>
+                </div>
+
+                <div class="control-group clock-block">
+                  <div class="group-head"><span>时钟 CLK</span><span class="group-tag">CLOCK</span></div>
+                  <div class="clock-top">
+                    <div class="segmented" role="group" aria-label="74LS161 时钟源">
+                      <button type="button" class="seg-btn" data-clock-mode="auto">自动</button>
+                      <button type="button" class="seg-btn" data-clock-mode="manual">手动</button>
+                    </div>
+                    <button type="button" class="btn-step" data-action="step">单步时钟 <span aria-hidden="true">↑</span></button>
+                  </div>
+                  <div class="clock-auto" data-auto-only>
+                    <div class="control-label">
+                      <label for="freq161">时钟频率</label>
+                      <output class="value-pill" data-bind="freq" for="freq161">2.0 Hz</output>
+                    </div>
+                    <input class="range range-clock" id="freq161" type="range" min="0.5" max="10" step="0.1" value="2" data-clock-freq aria-label="74LS161 自动时钟频率">
+                    <div class="range-ends"><span>0.5 Hz</span><span>10 Hz</span></div>
+                    <button type="button" class="btn-run-mini" data-action="run" aria-label="暂停 74LS161 自动时钟"><span data-bind="runLabel">暂停时钟</span></button>
+                  </div>
+                  <p class="control-hint" data-bind="clockHint">自动时钟运行中：每 0.50 s 产生一个上升沿。</p>
+                </div>
+
+                <div class="control-group">
+                  <div class="group-head"><span>控制信号</span><span class="group-tag">CONTROL</span></div>
+                  <div class="signal-grid">
+                    <button type="button" class="sig-btn" data-signal="clr" aria-pressed="false" aria-label="CLR 清零，当前高电平 1">
+                      <span class="sig-top"><span class="sig-name">CLR</span><em data-bind="state">释放</em></span>
+                      <span class="sig-bottom"><span class="sig-sub">异步清零 · 低有效</span><strong data-bind="level">1</strong></span>
+                    </button>
+                    <button type="button" class="sig-btn" data-signal="load" aria-pressed="false" aria-label="LOAD 同步置数，当前高电平 1">
+                      <span class="sig-top"><span class="sig-name">LOAD</span><em data-bind="state">释放</em></span>
+                      <span class="sig-bottom"><span class="sig-sub">同步置数 · 低有效</span><strong data-bind="level">1</strong></span>
+                    </button>
+                    <button type="button" class="sig-btn" data-signal="enp" aria-pressed="true" aria-label="ENP 计数使能，当前高电平 1">
+                      <span class="sig-top"><span class="sig-name">ENP</span><em data-bind="state">使能</em></span>
+                      <span class="sig-bottom"><span class="sig-sub">计数使能 · 高有效</span><strong data-bind="level">1</strong></span>
+                    </button>
+                    <button type="button" class="sig-btn" data-signal="ent" aria-pressed="true" aria-label="ENT 计数使能，当前高电平 1">
+                      <span class="sig-top"><span class="sig-name">ENT</span><em data-bind="state">使能</em></span>
+                      <span class="sig-bottom"><span class="sig-sub">计数使能 · 高有效</span><strong data-bind="level">1</strong></span>
+                    </button>
+                  </div>
+
+                  <div class="group-head group-head-sub"><span>并行数据 D3–D0</span><span class="group-tag">DATA</span></div>
+                  <div class="bit-row">
+                    <button type="button" class="bit-btn" data-bit="d3" aria-pressed="false" aria-label="D3，当前 0"><span>D3</span><strong>0</strong><small>权 8</small></button>
+                    <button type="button" class="bit-btn" data-bit="d2" aria-pressed="false" aria-label="D2，当前 0"><span>D2</span><strong>0</strong><small>权 4</small></button>
+                    <button type="button" class="bit-btn" data-bit="d1" aria-pressed="false" aria-label="D1，当前 0"><span>D1</span><strong>0</strong><small>权 2</small></button>
+                    <button type="button" class="bit-btn" data-bit="d0" aria-pressed="false" aria-label="D0，当前 0"><span>D0</span><strong>0</strong><small>权 1</small></button>
+                  </div>
+                </div>
+
+                <p class="control-foot">输入变化在 CLK 上升沿生效；CLR = 0 是异步清零，不等待时钟。RCO 立即随 ENT 与 Q 变化。</p>
+              </aside>
+            </div>
+          </section>
+
+                    <!-- 74LS194 -->
+          <section class="chip-panel" id="panel194" role="tabpanel" aria-labelledby="chipTab194" data-chip-panel="194" hidden>
+            <div class="workbench-grid">
+              <article class="card schematic-card" aria-labelledby="sch194CardTitle">
+                <header class="card-head">
+                  <div>
+                    <p class="card-kicker">原理图 · 74LS194</p>
+                    <h3 class="card-title" id="sch194CardTitle">四位双向通用移位寄存器</h3>
+                  </div>
+                  <div class="chip-row" aria-label="器件特点">
+                    <span class="tag">TTL 5 V</span>
+                    <span class="tag">双向移位</span>
+                    <span class="tag tag-teal">异步清零 · 四种模式</span>
+                  </div>
+                </header>
+
+                <div class="schematic-wrap">
+                  <svg class="schematic" viewBox="0 0 900 500" role="img" aria-labelledby="sch194Title sch194Desc">
+                    <title id="sch194Title">74LS194 四位双向通用移位寄存器功能测试电路</title>
+                    <desc id="sch194Desc">74LS194 功能测试电路：CLR、CLK、SR、SL、A 到 D 并行数据与 S1、S0 模式控制接输入，QA 到 QD 接 LED 指示。当前 QA..QD 为 0000。</desc>
+
+                    <!-- 电源与地 -->
+                    <g class="sch-wire">
+                      <path d="M 440 85 V 58"></path>
+                      <path d="M 440 430 V 462"></path>
+                    </g>
+                    <text class="sch-note" x="440" y="46" text-anchor="middle">+5 V</text>
+                    <text class="sch-pin-num" x="428" y="73" text-anchor="end">16</text>
+                    <text class="sch-pin-num" x="428" y="446" text-anchor="end">8</text>
+                    <g class="ground" aria-hidden="true">
+                      <path d="M 426 462 H 454 M 432 468 H 448 M 437 474 H 443"></path>
+                    </g>
+                    <text class="sch-note" x="466" y="471">GND</text>
+
+                    <!-- 芯片本体 -->
+                    <rect class="sch-ic" x="310" y="85" width="260" height="345" rx="10"></rect>
+                    <text class="sch-ic-name" x="440" y="113" text-anchor="middle">74LS194</text>
+                    <text class="sch-ic-sub" x="440" y="131" text-anchor="middle">四位双向通用移位寄存器</text>
+
+                    <!-- 输入连线 -->
+                    <g class="sch-wire">
+                      <path d="M 250 160 H 310"></path>
+                      <path d="M 250 188 H 310"></path>
+                      <path d="M 250 216 H 310"></path>
+                      <path d="M 250 244 H 310"></path>
+                      <path d="M 250 272 H 310"></path>
+                      <path d="M 250 294 H 310"></path>
+                      <path d="M 250 316 H 310"></path>
+                      <path d="M 250 338 H 310"></path>
+                      <path d="M 250 372 H 310"></path>
+                      <path d="M 250 398 H 310"></path>
+                    </g>
+                    <!-- 输出连线 -->
+                    <g class="sch-wire">
+                      <path d="M 570 170 H 660"></path>
+                      <path d="M 570 212 H 660"></path>
+                      <path d="M 570 254 H 660"></path>
+                      <path d="M 570 296 H 660"></path>
+                    </g>
+
+                    <!-- 左侧输入引脚 -->
+                    <g class="sch-pins">
+                      <text class="sch-pin-num" x="320" y="164">1</text><text class="sch-pin-name" x="338" y="164">CLR</text>
+                      <text class="sch-pin-num" x="320" y="192">11</text><text class="sch-pin-name" x="338" y="192">CLK</text>
+                      <text class="sch-pin-num" x="320" y="220">2</text><text class="sch-pin-name" x="338" y="220">SR</text>
+                      <text class="sch-pin-num" x="320" y="248">7</text><text class="sch-pin-name" x="338" y="248">SL</text>
+                      <text class="sch-pin-num" x="320" y="276">3</text><text class="sch-pin-name" x="338" y="276">A</text>
+                      <text class="sch-pin-num" x="320" y="298">4</text><text class="sch-pin-name" x="338" y="298">B</text>
+                      <text class="sch-pin-num" x="320" y="320">5</text><text class="sch-pin-name" x="338" y="320">C</text>
+                      <text class="sch-pin-num" x="320" y="342">6</text><text class="sch-pin-name" x="338" y="342">D</text>
+                      <text class="sch-pin-num" x="320" y="376">10</text><text class="sch-pin-name" x="338" y="376">S1</text>
+                      <text class="sch-pin-num" x="320" y="402">9</text><text class="sch-pin-name" x="338" y="402">S0</text>
+                    </g>
+                    <!-- 右侧输出引脚 -->
+                    <g class="sch-pins">
+                      <text class="sch-pin-name" x="548" y="174" text-anchor="end">QA</text><text class="sch-pin-num" x="558" y="174">12</text>
+                      <text class="sch-pin-name" x="548" y="216" text-anchor="end">QB</text><text class="sch-pin-num" x="558" y="216">13</text>
+                      <text class="sch-pin-name" x="548" y="258" text-anchor="end">QC</text><text class="sch-pin-num" x="558" y="258">14</text>
+                      <text class="sch-pin-name" x="548" y="300" text-anchor="end">QD</text><text class="sch-pin-num" x="558" y="300">15</text>
+                    </g>
+
+                    <!-- CLR 信号盒 -->
+                    <g class="sch-io" data-sch-signal="clr">
+                      <rect x="100" y="145" width="150" height="30" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="157">CLR</text>
+                      <text class="sch-io-sub" x="111" y="169">异步清零 · 低有效</text>
+                      <text class="sch-io-val" x="240" y="164" text-anchor="end" data-sch-val>1</text>
+                    </g>
+                    <!-- CLK 信号盒 -->
+                    <g class="sch-io sch-io-clock" data-sch-clock>
+                      <rect x="100" y="174" width="150" height="28" rx="7"></rect>
+                      <text class="sch-io-name" x="111" y="186">CLK</text>
+                      <text class="sch-io-sub" x="111" y="197">上升沿触发</text>
+                      <text class="sch-io-val sch-io-mode-val" x="240" y="191" text-anchor="end" data-sch-clock-val>手动</text>
+                    </g>
+                    <!-- 串行输入 -->
+                    <g class="sch-io sch-io-bit" data-sch-bit="sr">
+                      <rect x="150" y="206" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="220">SR</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="220" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="sl">
+                      <rect x="150" y="234" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="248">SL</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="248" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <!-- 并行数据 A..D -->
+                    <g class="sch-io sch-io-bit" data-sch-bit="a">
+                      <rect x="150" y="262" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="276">A</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="276" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="b">
+                      <rect x="150" y="284" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="298">B</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="298" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="c">
+                      <rect x="150" y="306" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="320">C</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="320" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <g class="sch-io sch-io-bit" data-sch-bit="d">
+                      <rect x="150" y="328" width="100" height="20" rx="6"></rect>
+                      <text class="sch-io-name" x="160" y="342">D</text>
+                      <text class="sch-io-val sch-io-bit-val" x="240" y="342" text-anchor="end" data-sch-val>0</text>
+                    </g>
+                    <!-- 模式选择 S1 S0 -->
+                    <g class="sch-io sch-io-mode" data-sch-mode>
+                      <rect x="100" y="354" width="150" height="62" rx="9"></rect>
+                      <text class="sch-io-name" x="111" y="371">S1 S0</text>
+                      <text class="sch-io-sub" x="111" y="384">工作模式</text>
+                      <text class="sch-io-val" x="240" y="371" text-anchor="end" data-sch-mode-code>00</text>
+                      <text class="sch-io-mode-name" x="240" y="390" text-anchor="end" data-sch-mode-name>保持</text>
+                    </g>
+
+                    <!-- 输出 LED -->
+                    <g class="sch-leds">
+                      <circle class="sch-led" data-sch-led="qa" cx="674" cy="170" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="174">QA</text>
+                      <circle class="sch-led" data-sch-led="qb" cx="674" cy="212" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="216">QB</text>
+                      <circle class="sch-led" data-sch-led="qc" cx="674" cy="254" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="258">QC</text>
+                      <circle class="sch-led" data-sch-led="qd" cx="674" cy="296" r="9"></circle>
+                      <text class="sch-led-label" x="692" y="300">QD</text>
+                    </g>
+
+                    <text class="sch-note" x="440" y="489" text-anchor="middle">SR：右移串入 · SL：左移串入 · A–D 并行数据 · DIP-16 引脚号</text>
+                  </svg>
+                </div>
+                <p class="scroll-hint">← 左右滑动查看完整电路图 →</p>
+
+                <div class="formula-strip">
+                  <div class="formula-chip">
+                    <span>右移 01</span>
+                    <code>QA ← SR · QB ← QA · QC ← QB · QD ← QC</code>
+                  </div>
+                  <div class="formula-chip">
+                    <span>左移 10</span>
+                    <code>QD ← SL · QC ← QD · QB ← QC · QA ← QB</code>
+                  </div>
+                  <div class="formula-chip">
+                    <span>置数 11</span>
+                    <code>QA..QD ← A B C D</code>
+                  </div>
+                </div>
+                <div class="schematic-extra">
+                  <div class="extra-block">
+                    <span class="extra-tag">建议测试顺序</span>
+                    <ol class="extra-steps">
+                      <li><b>清零</b>CLR=0，确认 QA…QD=0000</li>
+                      <li><b>置数</b>S1S0=11、A–D=1010，单步</li>
+                      <li><b>右移</b>S1S0=01、SR=1，单步观察</li>
+                      <li><b>左移</b>S1S0=10、SL=1，单步观察</li>
+                      <li><b>保持</b>S1S0=00，改变输入再单步</li>
+                    </ol>
+                  </div>
+                  <div class="extra-block">
+                    <span class="extra-tag">逻辑速记</span>
+                    <ul class="extra-list">
+                      <li>CLR 异步清零；S1S0 选择模式，改变模式或数据后仍要等上升沿。</li>
+                      <li>SR 只在右移时从 QA 移入；SL 只在左移时从 QD 移入。</li>
+                      <li>并行置数只取 A–D；保持模式与 SR、SL、A–D 都无关。</li>
+                    </ul>
+                  </div>
+                </div>
+              </article>
+
+              <aside class="card control-card" aria-labelledby="ctrl194Title">
+                <header class="card-head">
+                  <div>
+                    <p class="card-kicker">输入与控制 · 74LS194</p>
+                    <h3 class="card-title" id="ctrl194Title">选择模式，给移位寄存器一个上升沿</h3>
+                  </div>
+                  <button type="button" class="btn-mini" data-action="reset">恢复默认</button>
+                </header>
+
+                <div class="preset-block">
+                  <span class="mini-label">快速预设</span>
+                  <div class="preset-row preset-row-five">
+                    <button type="button" class="preset-btn" data-preset="clear">清零<small>CLR = 0</small></button>
+                    <button type="button" class="preset-btn" data-preset="load1010">置数 1010<small>S1S0 = 11</small></button>
+                    <button type="button" class="preset-btn" data-preset="right">右移<small>S1S0 = 01</small></button>
+                    <button type="button" class="preset-btn" data-preset="left">左移<small>S1S0 = 10</small></button>
+                    <button type="button" class="preset-btn" data-preset="hold">保持<small>S1S0 = 00</small></button>
+                  </div>
+                </div>
+
+                <div class="control-group clock-block">
+                  <div class="group-head"><span>时钟 CLK</span><span class="group-tag">CLOCK</span></div>
+                  <div class="clock-top">
+                    <div class="segmented" role="group" aria-label="74LS194 时钟源">
+                      <button type="button" class="seg-btn" data-clock-mode="auto">自动</button>
+                      <button type="button" class="seg-btn is-active" data-clock-mode="manual">手动</button>
+                    </div>
+                    <button type="button" class="btn-step" data-action="step">单步时钟 <span aria-hidden="true">↑</span></button>
+                  </div>
+                  <div class="clock-auto" data-auto-only>
+                    <div class="control-label">
+                      <label for="freq194">时钟频率</label>
+                      <output class="value-pill" data-bind="freq" for="freq194">2.0 Hz</output>
+                    </div>
+                    <input class="range range-clock" id="freq194" type="range" min="0.5" max="10" step="0.1" value="2" data-clock-freq aria-label="74LS194 自动时钟频率">
+                    <div class="range-ends"><span>0.5 Hz</span><span>10 Hz</span></div>
+                    <button type="button" class="btn-run-mini" data-action="run" aria-label="暂停 74LS194 自动时钟"><span data-bind="runLabel">暂停时钟</span></button>
+                  </div>
+                  <p class="control-hint" data-bind="clockHint">手动模式：点击“单步时钟”产生一个上升沿。</p>
+                </div>
+
+                <div class="control-group">
+                  <div class="group-head"><span>异步清零</span><span class="group-tag">CLEAR</span></div>
+                  <div class="signal-grid signal-grid-single">
+                    <button type="button" class="sig-btn" data-signal="clr" aria-pressed="false" aria-label="CLR 清零，当前高电平 1">
+                      <span class="sig-top"><span class="sig-name">CLR</span><em data-bind="state">释放</em></span>
+                      <span class="sig-bottom"><span class="sig-sub">异步清零 · 低有效</span><strong data-bind="level">1</strong></span>
+                    </button>
+                  </div>
+
+                  <div class="group-head group-head-sub"><span>工作模式 S1 S0</span><span class="group-tag">MODE</span></div>
+                  <div class="mode-grid" role="group" aria-label="74LS194 工作模式">
+                    <button type="button" class="mode-btn" data-mode="0" aria-pressed="false"><strong>保持</strong><small>S1 S0 = 00</small></button>
+                    <button type="button" class="mode-btn" data-mode="1" aria-pressed="false"><strong>右移</strong><small>S1 S0 = 01</small></button>
+                    <button type="button" class="mode-btn" data-mode="2" aria-pressed="false"><strong>左移</strong><small>S1 S0 = 10</small></button>
+                    <button type="button" class="mode-btn" data-mode="3" aria-pressed="false"><strong>并行置数</strong><small>S1 S0 = 11</small></button>
+                  </div>
+
+                  <div class="group-head group-head-sub"><span>并行数据 A–D</span><span class="group-tag">PARALLEL</span></div>
+                  <div class="bit-row">
+                    <button type="button" class="bit-btn" data-bit="a" aria-pressed="false" aria-label="并行输入 A（送 QA），当前 0"><span>A</span><strong>0</strong><small>→ QA</small></button>
+                    <button type="button" class="bit-btn" data-bit="b" aria-pressed="false" aria-label="并行输入 B（送 QB），当前 0"><span>B</span><strong>0</strong><small>→ QB</small></button>
+                    <button type="button" class="bit-btn" data-bit="c" aria-pressed="false" aria-label="并行输入 C（送 QC），当前 0"><span>C</span><strong>0</strong><small>→ QC</small></button>
+                    <button type="button" class="bit-btn" data-bit="d" aria-pressed="false" aria-label="并行输入 D（送 QD），当前 0"><span>D</span><strong>0</strong><small>→ QD</small></button>
+                  </div>
+
+                  <div class="group-head group-head-sub"><span>串行输入</span><span class="group-tag">SERIAL</span></div>
+                  <div class="bit-row bit-row-two">
+                    <button type="button" class="bit-btn" data-bit="sr" aria-pressed="false" aria-label="SR 右移串行输入，当前 0"><span>SR</span><strong>0</strong><small>右移串入 QA</small></button>
+                    <button type="button" class="bit-btn" data-bit="sl" aria-pressed="false" aria-label="SL 左移串行输入，当前 0"><span>SL</span><strong>0</strong><small>左移串入 QD</small></button>
+                  </div>
+                </div>
+
+                <p class="control-foot">CLR = 0 立即清零；其余模式都在 CLK 上升沿更新。改变 S1S0、A–D、SR 或 SL 不会立刻改变输出。</p>
+              </aside>
+            </div>
+          </section>
+
+                    <!-- 共享输出观测与时序波形 -->
+          <article class="card observe-card" aria-labelledby="observeTitle">
+            <header class="card-head">
               <div>
-                <p class="card-kicker">03 / 实时示波器</p>
-                <h3 class="card-title" id="scopeTitle">输入与输出，放在同一时间轴</h3>
+                <p class="card-kicker">输出与时序 · 共享观测台</p>
+                <h3 class="card-title" id="observeTitle">输出、次态与波形，同屏可见</h3>
               </div>
-              <button type="button" class="btn-run" id="btnRun" aria-label="暂停波形扫描">
-                <span class="run-icon" aria-hidden="true"><i></i><i></i></span>
-                <span id="btnRunLabel">暂停扫描</span>
-              </button>
+              <div class="chip-row">
+                <span class="tag tag-teal" id="obsChipBadge">74LS161</span>
+                <span class="tag">每格 = 1 个时钟周期</span>
+              </div>
             </header>
 
-            <div class="scope-layout">
-              <div class="scope-screen" id="scopeScreen">
-                <div class="scope-bar">
-                  <div class="scope-channels">
-                    <span class="ch ch-input"><i aria-hidden="true"></i>CH1 · v<sub>in</sub></span>
-                    <span class="ch ch-output"><i aria-hidden="true"></i>CH2 · v<sub>out</sub></span>
+            <div class="observe-grid">
+              <div class="obs-left">
+                <div class="obs-left-head">
+                  <span>实时输出</span>
+                  <span class="led-legend"><i aria-hidden="true"></i>高电平</span>
+                </div>
+
+                <div class="big-bits" aria-live="polite">
+                  <div class="big-bit" data-obs-bit="0"><span class="led-dot" aria-hidden="true"></span><strong>0</strong><small>Q3</small></div>
+                  <div class="big-bit" data-obs-bit="1"><span class="led-dot" aria-hidden="true"></span><strong>0</strong><small>Q2</small></div>
+                  <div class="big-bit" data-obs-bit="2"><span class="led-dot" aria-hidden="true"></span><strong>0</strong><small>Q1</small></div>
+                  <div class="big-bit" data-obs-bit="3"><span class="led-dot" aria-hidden="true"></span><strong>0</strong><small>Q0</small></div>
+                </div>
+
+                <div class="obs-detail-grid">
+                  <div class="obs-extra obs-extra-161" id="obsExtra161">
+                    <svg class="seg-svg" viewBox="0 0 80 130" role="img" aria-label="当前计数值的十六进制七段显示">
+                      <g class="seg-group" aria-hidden="true">
+                        <line data-seg="a" x1="22" y1="14" x2="58" y2="14"></line>
+                        <line data-seg="b" x1="64" y1="21" x2="64" y2="58"></line>
+                        <line data-seg="c" x1="64" y1="72" x2="64" y2="109"></line>
+                        <line data-seg="d" x1="22" y1="116" x2="58" y2="116"></line>
+                        <line data-seg="e" x1="16" y1="72" x2="16" y2="109"></line>
+                        <line data-seg="f" x1="16" y1="21" x2="16" y2="58"></line>
+                        <line data-seg="g" x1="22" y1="65" x2="58" y2="65"></line>
+                      </g>
+                    </svg>
+                    <span class="seg-caption">HEX 七段显示</span>
                   </div>
-                  <span class="scope-state" id="scopeState">RUN</span>
+
+                  <div class="obs-extra obs-extra-194" id="obsExtra194" hidden>
+                    <div class="mode-card">
+                      <span>工作模式</span>
+                      <strong id="obsModeLabel">保持</strong>
+                      <small id="obsModeCode">S1 S0 = 00</small>
+                    </div>
+                  </div>
+
+                  <div class="obs-info">
+                    <div class="obs-info-row">
+                      <span>当前值</span>
+                      <strong id="obsValueBig">0x0</strong>
+                      <small id="obsValueSub">DEC 0</small>
+                    </div>
+                    <div class="obs-info-row">
+                      <span id="obsAuxLabel">RCO 进位</span>
+                      <strong id="obsAuxValue">0</strong>
+                      <i class="lamp" id="obsAuxLamp" aria-hidden="true"></i>
+                    </div>
+                  </div>
                 </div>
-                <div class="scope-canvas-wrap">
-                  <canvas id="scopeCanvas" width="960" height="320" aria-label="示波器：输入与输出正弦波形，显示两个周期"></canvas>
-                </div>
-                <div class="scope-foot">
-                  <span>窗口 2T · 慢放扫描</span>
-                  <span id="scopeTimebase">T = 628.3 µs · 窗口 2T = 1.257 ms</span>
+
+                <div class="obs-next" id="obsNext">
+                  <span class="obs-next-label">下一步</span>
+                  <p id="obsNextText">下一上升沿：加 1 计数。</p>
                 </div>
               </div>
 
-              <aside class="scope-measures" aria-label="测量读数">
-                <div class="measure-head">
-                  <span>测量读数</span>
-                  <code id="scopeU">f / f₀ = 1.000</code>
+              <div class="scope-screen">
+                <div class="scope-bar">
+                  <div class="scope-title">
+                    <span>时序波形</span>
+                    <small id="scopeSub">CLK · Q0–Q3 · RCO</small>
+                  </div>
+                  <span class="scope-mode" id="scopeMode">自动 · 2.0 Hz</span>
                 </div>
-                <dl class="measure-list">
-                  <div class="measure-item">
-                    <dt>输入峰峰值 <span>V<sub>in,pp</sub></span></dt>
-                    <dd id="scopeVinPp">2.000 V</dd>
-                  </div>
-                  <div class="measure-item">
-                    <dt>输出峰峰值 <span>V<sub>out,pp</sub></span></dt>
-                    <dd id="scopeVoutPp">2.243 V</dd>
-                  </div>
-                  <div class="measure-item measure-item-accent">
-                    <dt>电压增益 <span>|H|</span></dt>
-                    <dd><strong id="scopeGain">+0.997 dB</strong><small id="scopeGainLin">×1.122</small></dd>
-                  </div>
-                  <div class="measure-item">
-                    <dt>相移 <span>φ</span></dt>
-                    <dd id="scopePhase">−90.0°</dd>
-                  </div>
-                </dl>
-
-                <div class="phase-meter" aria-hidden="true">
-                  <div class="phase-meter-head"><span>相位滞后</span><span>0° → −180°</span></div>
-                  <div class="phase-track">
-                    <i class="phase-tick" style="left:0%"></i>
-                    <i class="phase-tick" style="left:50%"></i>
-                    <i class="phase-tick" style="left:100%"></i>
-                    <b class="phase-marker" id="phaseMarker"></b>
-                  </div>
-                  <div class="phase-labels"><span>0°</span><span>−90°</span><span>−180°</span></div>
+                <div class="scope-canvas-wrap">
+                  <canvas id="scopeCanvas" width="960" height="380" aria-label="当前芯片的时序波形：CLK、输出位与进位或模式"></canvas>
                 </div>
-
-                <p class="scope-note" id="scopeNote">特征频率点：输出滞后输入 90°</p>
-              </aside>
+                <div class="scope-foot">
+                  <span>每格 = 1 个时钟周期 · 最新在右</span>
+                  <span id="scopeFoot">最近 10 个周期</span>
+                </div>
+              </div>
             </div>
           </article>
         </div>
       </section>
 
-      <!-- ============================================================
-           02 / 频率特性
+
+
+            <!-- ============================================================
+           功能表
            ============================================================ -->
-      <section class="section response" id="response">
+      <section class="section tables-section" id="tables">
         <div class="container">
           <header class="section-head">
-            <p class="section-kicker"><span>频率特性</span><i aria-hidden="true"></i>RESPONSE</p>
-            <h2>一条曲线，看清通带、过渡带与阻带</h2>
-            <p class="section-lead">幅频曲线告诉你信号被放大还是衰减，相频曲线告诉你它被延迟了多少。把指针移到曲线上，可以读取任意频率的工作点。</p>
+            <p class="section-kicker"><span>功能表</span><i aria-hidden="true"></i>FUNCTION TABLES</p>
+            <h2>把功能表，直接搬到实验台上</h2>
+            <p class="section-lead">这两张表就是 74LS161 与 74LS194 的功能表。高亮行会随当前输入实时变化，帮助你对照“现在处于哪种模式”和“下一个上升沿会发生什么”。</p>
           </header>
 
-          <div class="response-grid">
-            <article class="card bode-card" aria-labelledby="bodeTitle">
+          <div class="function-grid">
+            <article class="card fn-card" aria-labelledby="fn161Title">
               <header class="card-head">
                 <div>
-                  <p class="card-kicker">04 / 幅频与相频特性</p>
-                  <h3 class="card-title" id="bodeTitle">Bode 图 · 对数频率坐标</h3>
+                  <p class="card-kicker">74LS161 · 功能表</p>
+                  <h3 class="card-title" id="fn161Title">优先级：CLR → LOAD → 计数 → 保持</h3>
                 </div>
-                <div class="bode-legend" aria-hidden="true">
-                  <span><i class="lg-swatch lg-amber"></i>幅频 |H|</span>
-                  <span><i class="lg-swatch lg-cyan"></i>相频 φ</span>
-                  <span><i class="lg-swatch lg-dash"></i>f₀</span>
-                  <span><i class="lg-swatch lg-blue"></i>当前 f</span>
-                </div>
-              </header>
-              <div class="bode-canvas-wrap">
-                <canvas id="bodeCanvas" width="900" height="430" aria-label="幅频与相频特性曲线"></canvas>
-              </div>
-              <div class="bode-readouts">
-                <span>归一化频率 u = f/f₀ <strong id="bodeU">1.000</strong></span>
-                <span>当前增益 <strong id="bodeGain">+0.997 dB</strong></span>
-                <span>当前相移 <strong id="bodePhase">−90.0°</strong></span>
-              </div>
-            </article>
-
-            <aside class="card insight-card" aria-labelledby="insightTitle">
-              <header class="card-head">
-                <div>
-                  <p class="card-kicker">工作点解读</p>
-                  <h3 class="card-title" id="insightTitle">此刻，电路在做什么？</h3>
-                </div>
-                <span class="region-badge region-f0" id="insightRegion">特征频率 f₀</span>
+                <span class="tag tag-teal">Q⁺ 为上升沿后的次态</span>
               </header>
 
-              <p class="insight-text" id="insightText">当前频率落在特征频率附近。输出滞后输入约 −90°；幅值 |H| = K/(3−K) = KQ，较通带增益低 3.01 dB。</p>
-
-              <div class="insight-grid">
-                <div class="insight-cell">
-                  <span>归一化频率 u</span>
-                  <strong id="insightU">1.000</strong>
-                  <small>u = f / f₀</small>
-                </div>
-                <div class="insight-cell">
-                  <span>阻尼比 ζ</span>
-                  <strong id="insightZeta">0.707</strong>
-                  <small>ζ = (3 − K) / 2</small>
-                </div>
-                <div class="insight-cell">
-                  <span>相对通带</span>
-                  <strong id="insightDelta">−3.01 dB</strong>
-                  <small>相对通带增益</small>
-                </div>
-              </div>
-
-              <div class="resonance-note" id="insightResonance"><span class="note-dot"></span>当前 K 下无明显谐振峰，幅频曲线单调下降。</div>
-
-              <div class="math-box" aria-label="核心公式">
-                <div class="math-row"><span>幅频</span><code>|H(jf)| = K / √[(1 − u²)² + (u(3 − K))²]</code></div>
-                <div class="math-row"><span>相频</span><code>φ(f) = −atan2[u(3 − K), 1 − u²]</code></div>
-                <div class="math-row"><span>设计</span><code>f₀ = 1/(2πRC) · Q = 1/(3 − K) · f₋₃dB = u₃ f₀</code></div>
-              </div>
-            </aside>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================
-           03 / 调参测试
-           ============================================================ -->
-      <section class="section test" id="test">
-        <div class="container">
-          <header class="section-head">
-            <p class="section-kicker"><span>调参测试</span><i aria-hidden="true"></i>VERIFY</p>
-            <h2>七个频点，一眼验证理论</h2>
-            <p class="section-lead">表格会在当前 R、C、K 与输入幅值下自动扫过 0.1 f₀ 到 10 f₀。点击任意一行，信号源就会跳到该频率，方便在示波器与 Bode 图之间交叉核对。</p>
-          </header>
-
-          <div class="test-grid">
-            <article class="card test-table-card" aria-labelledby="testTableTitle">
-              <header class="card-head">
-                <div>
-                  <p class="card-kicker">05 / 七点自动扫频</p>
-                  <h3 class="card-title" id="testTableTitle">当前参数 · 测试记录</h3>
-                </div>
-                <button type="button" class="btn-mini btn-export" id="btnExportCsv">
-                  <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2.5v9m0 0 3.3-3.3M10 11.5 6.7 8.2M4 14.5v1.7c0 .7.6 1.3 1.3 1.3h9.4c.7 0 1.3-.6 1.3-1.3v-1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                  <span class="btn-label">导出 CSV</span>
-                </button>
-              </header>
               <div class="table-scroll">
-                <table class="test-table">
-                  <caption class="sr-only">当前参数下七个频点的测试结果；点击任意行可载入该频率</caption>
+                <table class="fn-table">
+                  <caption class="sr-only">74LS161 功能表</caption>
                   <thead>
-                    <tr>
-                      <th scope="col">f/f₀</th>
-                      <th scope="col">频率</th>
-                      <th scope="col">增益 |H|</th>
-                      <th scope="col">相对通带</th>
-                      <th scope="col">相移 φ</th>
-                      <th scope="col">输出 Vpp</th>
-                      <th scope="col">区域</th>
-                    </tr>
+                    <tr><th>CLR</th><th>LOAD</th><th>ENP</th><th>ENT</th><th>CLK</th><th>功能 / 次态</th></tr>
                   </thead>
-                  <tbody id="testTableBody"></tbody>
+                  <tbody>
+                    <tr data-fn161="clear"><td class="mono">0</td><td class="mono">X</td><td class="mono">X</td><td class="mono">X</td><td class="mono">X</td><td>异步清零：Q ← 0000</td></tr>
+                    <tr data-fn161="load"><td class="mono">1</td><td class="mono">0</td><td class="mono">X</td><td class="mono">X</td><td class="mono">↑</td><td>同步置数：Q ← D3…D0</td></tr>
+                    <tr data-fn161="count"><td class="mono">1</td><td class="mono">1</td><td class="mono">1</td><td class="mono">1</td><td class="mono">↑</td><td>加 1 计数：Q ← Q + 1（模 16）</td></tr>
+                    <tr data-fn161="hold-enp"><td class="mono">1</td><td class="mono">1</td><td class="mono">0</td><td class="mono">X</td><td class="mono">X</td><td>保持（ENP = 0）</td></tr>
+                    <tr data-fn161="hold-ent"><td class="mono">1</td><td class="mono">1</td><td class="mono">X</td><td class="mono">0</td><td class="mono">X</td><td>保持（ENT = 0）</td></tr>
+                    <tr data-fn161="hold-edge"><td class="mono">1</td><td class="mono">1</td><td class="mono">X</td><td class="mono">X</td><td class="mono">非 ↑</td><td>保持（没有上升沿）</td></tr>
+                  </tbody>
                 </table>
               </div>
-              <p class="scroll-hint">← 左右滑动查看完整表格 →</p>
-              <p class="table-foot" id="testTableFoot">输入幅值 A = 1.00 Vp（恒定）· 点击任意行载入该频率 · 数值由同一传递函数实时计算</p>
+              <p class="scroll-hint">← 左右滑动查看完整功能表 →</p>
+              <p class="fn-note">X = 任意；↑ = 时钟上升沿。CLR 为异步清零，不等待时钟；LOAD 为同步置数，只在上升沿生效。RCO = ENT · Q3 · Q2 · Q1 · Q0。</p>
+
+              <div class="state-strip-head">
+                <span>十六进制状态循环</span>
+                <span class="state-strip-now" id="stateStrip161Now">当前：0x0</span>
+              </div>
+              <div class="state-strip" id="stateStrip161" aria-label="74LS161 的十六进制状态循环，当前状态高亮"></div>
+              <p class="state-strip-note" id="stateStrip161Note">当前 Q = 0x0（0000），下一状态 0x1（0001）。</p>
             </article>
 
-            <aside class="card guide-card" aria-labelledby="guideTitle">
+            <article class="card fn-card" aria-labelledby="fn194Title">
               <header class="card-head">
                 <div>
-                  <p class="card-kicker">测试说明</p>
-                  <h3 class="card-title" id="guideTitle">怎么读这张表</h3>
+                  <p class="card-kicker">74LS194 · 功能表</p>
+                  <h3 class="card-title" id="fn194Title">CLR 优先，四种模式由 S1 S0 决定</h3>
                 </div>
+                <span class="tag tag-teal">QA 为最左位</span>
               </header>
 
-              <ol class="guide-steps">
-                <li><strong>先固定 R、C、A，只改 K。</strong><span>观察 Q 和 f₀ 附近的谐振峰如何变化，通带增益是否跟着 K 移动。</span></li>
-                <li><strong>再固定 K，改 R 或 C。</strong><span>观察 f₀ 在频率轴上平移，而 Q 与曲线形状保持不变。</span></li>
-                <li><strong>最后改输入频率 f<sub>in</sub>。</strong><span>对照示波器的相移读数和 Bode 图的当前点，确认三处数据一致。</span></li>
+              <div class="table-scroll">
+                <table class="fn-table">
+                  <caption class="sr-only">74LS194 功能表</caption>
+                  <thead>
+                    <tr><th>CLR</th><th>S1</th><th>S0</th><th>CLK</th><th>功能 / 次态</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr data-fn194="clear"><td class="mono">0</td><td class="mono">X</td><td class="mono">X</td><td class="mono">X</td><td>异步清零：QA…QD ← 0000</td></tr>
+                    <tr data-fn194="hold"><td class="mono">1</td><td class="mono">0</td><td class="mono">0</td><td class="mono">X</td><td>保持：QA…QD 不变</td></tr>
+                    <tr data-fn194="right"><td class="mono">1</td><td class="mono">0</td><td class="mono">1</td><td class="mono">↑</td><td>右移：QA ← SR，QB ← QA，QC ← QB，QD ← QC</td></tr>
+                    <tr data-fn194="left"><td class="mono">1</td><td class="mono">1</td><td class="mono">0</td><td class="mono">↑</td><td>左移：QD ← SL，QC ← QD，QB ← QC，QA ← QB</td></tr>
+                    <tr data-fn194="load"><td class="mono">1</td><td class="mono">1</td><td class="mono">1</td><td class="mono">↑</td><td>并行置数：QA…QD ← A B C D</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="scroll-hint">← 左右滑动查看完整功能表 →</p>
+              <p class="fn-note">X = 任意；↑ = 时钟上升沿。模式 00 的保持与时钟无关；SR、SL 只在对应移位模式下作为串行输入使用。</p>
+
+              <div class="mode-status" id="fn194Status">
+                <span>当前模式</span>
+                <strong>保持</strong>
+                <small>S1 S0 = 00 · QA…QD = 0000</small>
+              </div>
+              <p class="state-strip-note">当前高亮行对应实验台中 74LS194 的实时状态；切换模式后，表格与波形同步更新。</p>
+            </article>
+          </div>
+
+          <p class="function-footnote">注：实验台的“当前模式”与高亮行依据当前输入电平实时计算；功能表中的 X 表示该输入不影响当前功能。</p>
+        </div>
+      </section>
+
+            <!-- ============================================================
+           测试要点
+           ============================================================ -->
+      <section class="section verify-section" id="verify">
+        <div class="container">
+          <header class="section-head">
+            <p class="section-kicker"><span>测试要点</span><i aria-hidden="true"></i>VERIFY</p>
+            <h2>先看现象，再下结论</h2>
+            <p class="section-lead">实验台的按钮不是装饰：每一个预设、开关和单步时钟都对应课程作业3中的一项功能测试。把下面的动作做一遍，就能把“真值表”与“眼前的现象”一一对上。</p>
+          </header>
+
+          <div class="verify-grid">
+            <article class="card verify-card" aria-labelledby="verify161Title">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">74LS161 · 必测动作</p>
+                  <h3 class="card-title" id="verify161Title">五项功能测试</h3>
+                </div>
+              </header>
+              <ol class="test-list">
+                <li><span>01</span><div><strong>异步清零</strong><p>把 CLR 置 0：立即观察 Q3…Q0 全部熄灭、RCO 为 0；无论 CLK 状态如何都应立即生效。</p></div></li>
+                <li><span>02</span><div><strong>同步置数</strong><p>CLR=1、LOAD=0、D=1010，给一个单步上升沿：Q3…Q0 变为 1010；置数不受 ENP、ENT 影响。</p></div></li>
+                <li><span>03</span><div><strong>加 1 计数</strong><p>CLR=LOAD=ENP=ENT=1，连续给时钟：从 0000 计到 1111 再回到 0000，十六进制显示同步变化。</p></div></li>
+                <li><span>04</span><div><strong>保持</strong><p>把 ENP 或 ENT 置 0 后再给时钟：输出保持不变，说明 ENP、ENT 任一无效都会停止计数。</p></div></li>
+                <li><span>05</span><div><strong>RCO 进位</strong><p>当 Q=1111 且 ENT=1 时 RCO=1；把 ENT 置 0 或把 CLR 置 0，RCO 立即变为 0。</p></div></li>
               </ol>
+            </article>
 
-              <div class="summary-panel" id="testSummary" aria-live="polite">
-                <p class="summary-params">R = 10 kΩ · C = 10 nF · K = 1.586 → f₀ = 1.592 kHz · Q = 0.707 · f₋₃dB = 1.592 kHz</p>
-                <ul class="summary-list">
-                  <li><span>0.1 f₀</span><strong>+4.01 dB</strong><em>较通带 0.00 dB</em></li>
-                  <li><span>f₀</span><strong>+1.00 dB</strong><em>−90.0° · 较通带 −3.01 dB</em></li>
-                  <li><span>10 f₀</span><strong>−35.99 dB</strong><em>−171.9°</em></li>
-                </ul>
-              </div>
+            <article class="card verify-card" aria-labelledby="verify194Title">
+              <header class="card-head">
+                <div>
+                  <p class="card-kicker">74LS194 · 必测动作</p>
+                  <h3 class="card-title" id="verify194Title">五项功能测试</h3>
+                </div>
+              </header>
+              <ol class="test-list">
+                <li><span>01</span><div><strong>异步清零</strong><p>CLR=0：QA…QD 立即变为 0000，与时钟、S1、S0 无关。</p></div></li>
+                <li><span>02</span><div><strong>并行置数</strong><p>CLR=1、S1 S0=11、A B C D=1010：给一个上升沿后 QA…QD=1010。</p></div></li>
+                <li><span>03</span><div><strong>右移</strong><p>S1 S0=01：每来一个上升沿，QA 接收 SR，原数据依次向 QB、QC、QD 移动。</p></div></li>
+                <li><span>04</span><div><strong>左移</strong><p>S1 S0=10：每来一个上升沿，QD 接收 SL，原数据依次向 QC、QB、QA 移动。</p></div></li>
+                <li><span>05</span><div><strong>保持</strong><p>S1 S0=00：无论 SR、SL、A–D 或 CLK 如何变化，QA…QD 都保持不变。</p></div></li>
+              </ol>
+            </article>
 
-              <div class="callout">
-                <span class="callout-mark" aria-hidden="true">✦</span>
-                <p><strong>一句话记住：</strong>K 决定 Q 与通带增益，R、C 决定 f₀；输入幅值只改变输出大小，不改变滤波器的频率特性。</p>
+            <aside class="card summary-card" aria-labelledby="summaryTitle">
+              <p class="card-kicker">自测结果</p>
+              <h3 class="card-title" id="summaryTitle">先把逻辑做对</h3>
+              <div class="score-block">
+                <strong>15<span>/ 15</span></strong>
+                <p>逻辑模型单元测试通过</p>
               </div>
+              <ul class="r-list r-list-check">
+                <li>74LS161：异步清零优先、同步置数、计数回绕、RCO 门控与保持。</li>
+                <li>74LS194：清零优先、四种工作模式与移位方向全部覆盖。</li>
+                <li>输入状态不被函数修改，多个视图共用同一模型。</li>
+                <li>浏览器端验证了域名守卫、单步/自动时钟、预设与响应式布局。</li>
+              </ul>
+              <p class="summary-foot">模型按理想 TTL 逻辑工作，不模拟传输延迟、竞争冒险、毛刺与真实电平阈值。</p>
             </aside>
           </div>
         </div>
       </section>
 
-      <!-- ============================================================
-           04 / 实验档案
+            <!-- ============================================================
+           实验档案
            ============================================================ -->
       <section class="section report-section" id="report">
         <div class="container">
           <header class="section-head section-head-light">
             <p class="section-kicker section-kicker-light"><span>实验档案</span><i aria-hidden="true"></i>REPORT</p>
-            <h2>从选题到结论，完整记录在页面里</h2>
-            <p class="section-lead">按照作业4的五个部分组织：选用 AI 工具、设计过程、设计结果、调参测试与设计结论。上方实验台是“活”的结果，这里给出可复现的设计依据与测试数据。</p>
+            <h2>从功能表到波形，完整记录在页面里</h2>
+            <p class="section-lead">按照作业4的五个部分组织：选用 AI 工具、设计过程、设计结果、调参测试与设计结论。上方实验台是“活”的结果，这里给出可复现的设计依据与测试记录。</p>
           </header>
 
           <div class="report-card">
             <div class="report-top">
               <div>
                 <p class="card-kicker">《电子技术课程设计》作业4</p>
-                <h3 class="report-title">基于 Sallen–Key 拓扑的二阶有源低通滤波器交互仿真</h3>
-                <p class="report-sub">网页版 · 交互式 · 动态仿真实验项目</p>
+                <h3 class="report-title">74LS161 计数器与 74LS194 移位寄存器交互仿真</h3>
+                <p class="report-sub">网页版 · 交互式 · 动态仿真实验项目｜选题来自课程作业3的数字单元电路</p>
               </div>
               <div class="report-meta-chips" aria-label="报告元信息">
                 <span>日期 2026-12-17</span>
-                <span>模型 理想运放</span>
+                <span>模型 理想 TTL 逻辑</span>
                 <span>部署 纯静态站点</span>
               </div>
             </div>
@@ -775,20 +1085,20 @@
             <section class="report-panel" id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" data-report-panel="tools" tabindex="0">
               <div class="panel-head">
                 <p class="panel-kicker">01 / AI TOOLING</p>
-                <h4>选用 AI 工具：把 AI 当作“会写代码的助教”，而不是答案来源</h4>
-                <p>本实验选用 <strong>DeepSeek 编程智能体（DeepSeek Harness）</strong> 作为主要 AI 工具，负责需求拆解、方案讨论、代码生成、自动化自测与文档整理。运行时不调用任何在线 AI 服务：部署后的每一个结果都由页面内的原生 JavaScript 模型在本地计算。</p>
+                <h4>选用 AI 工具：先核对课程内容，再让 AI 动手</h4>
+                <p>本实验选用 <strong>DeepSeek 编程智能体（DeepSeek Harness）</strong> 作为主要 AI 工具，负责需求拆解、逻辑建模、代码生成、自动化自测与文档整理。开工前先核对了课程作业1–3、课程设计周志与选题清单，确认 <strong>74LS161 四位同步二进制计数器</strong> 与 <strong>74LS194 四位双向通用移位寄存器</strong> 都是课程中真实做过的数字单元电路；运行时页面不调用任何在线 AI 服务。</p>
               </div>
 
               <div class="r-grid-3">
                 <article class="r-card">
                   <span class="r-card-tag">AI · PRIMARY</span>
                   <h5>DeepSeek 编程智能体</h5>
-                  <p>在项目目录内直接读取作业要求、生成并修改 HTML/CSS/JS，运行单元测试与无头浏览器检查，再根据截图和失败信息迭代。</p>
+                  <p>在项目目录内直接读取课程要求、生成并修改 HTML/CSS/JS，运行单元测试与无头浏览器检查，再根据截图与失败信息迭代。</p>
                   <ul class="r-list">
-                    <li>拆解“电路图、原理、波形、调参、测试说明”五项指标</li>
-                    <li>讨论 Sallen–Key 拓扑与等值 RC 设计</li>
-                    <li>生成 SVG 原理图、Canvas 波形、Bode 图与测试表</li>
-                    <li>补充边界测试、可访问性标签与域名守卫</li>
+                    <li>核对课程内容，锁定 74LS161 / 74LS194 两个真实实验对象</li>
+                    <li>对照功能表梳理 CLR、LOAD、ENP、ENT 与 S1S0 的优先级</li>
+                    <li>生成引脚级 SVG 电路、LED/七段显示与 Canvas 时序图</li>
+                    <li>编写逻辑模型测试与域名守卫验收脚本</li>
                   </ul>
                 </article>
                 <article class="r-card">
@@ -796,47 +1106,47 @@
                   <h5>浏览器原生技术栈</h5>
                   <p>页面只使用 HTML5、CSS3、原生 JavaScript、SVG 与 Canvas 2D。没有第三方库、CDN、字体或图片外链，适合任意静态托管。</p>
                   <ul class="r-list">
-                    <li>SVG：可缩放、可读出数值的电路原理图</li>
-                    <li>Canvas 2D：示波器、Bode 曲线与悬停读数</li>
-                    <li>CSS：响应式布局、深浅试验台视觉与动效</li>
-                    <li>JavaScript：统一数学模型驱动全部视图</li>
+                    <li>SVG：带 DIP-16 引脚号的芯片功能测试电路</li>
+                    <li>CSS：实验台、七段数码管、LED 与响应式布局</li>
+                    <li>Canvas 2D：按“时钟周期格”绘制的时序波形</li>
+                    <li>JavaScript：一套纯函数模型驱动全部视图</li>
                   </ul>
                 </article>
                 <article class="r-card">
                   <span class="r-card-tag">VERIFY · TEST</span>
                   <h5>验证与验收工具</h5>
-                  <p>使用 Node.js 对纯函数模型做数值测试，使用无头 Chromium 浏览器检查页面交互、域名拦截与截图效果。</p>
+                  <p>使用 Node.js 对纯逻辑模型做单元测试，使用无头 Chromium 浏览器检查页面交互、域名拦截与响应式布局。</p>
                   <ul class="r-list">
-                    <li>Node.js：传递函数、截止频率、相位与极值校验</li>
-                    <li>Chromium：滑块、预设、表格载入、CSV 导出</li>
-                    <li>域名测试：验证非 pangxu.net 域名被拒绝</li>
-                    <li>响应式测试：桌面与手机宽度下的布局检查</li>
+                    <li>Node.js：清零、置数、计数、保持、回绕与 RCO 测试</li>
+                    <li>Node.js：74LS194 四种工作模式与移位方向测试</li>
+                    <li>Chromium：单步时钟、自动时钟、预设与模块切换</li>
+                    <li>域名测试：非 pangxu.net 域名、file:// 与 iframe 均被拒绝</li>
                   </ul>
                 </article>
               </div>
 
               <div class="r-grid-2">
                 <div class="r-block">
-                  <h5>使用方式：五轮对话式迭代</h5>
+                  <h5>使用方式：五步对话式迭代</h5>
                   <ol class="r-steps">
-                    <li><strong>需求对齐。</strong>先让 AI 复述作业要求，列出“必须有”和“加分项”，确定以一个单元电路为核心，而不是堆砌多个无关小实验。</li>
-                    <li><strong>方案收敛。</strong>比较 555 波形发生器、二阶有源滤波器、计数器等方案；考虑到参考示例已有 555，最终选择拓扑清晰、参数关系丰富的 Sallen–Key 低通滤波器，避免内容雷同。</li>
-                    <li><strong>公式先行。</strong>要求 AI 先写传递函数与参数约束，再由人工重新推导核对，确认后再写界面代码。</li>
-                    <li><strong>实现与可视化。</strong>先生成静态布局和 SVG，再接入参数模型、示波器、Bode 图和扫频表，最后补齐报告页签。</li>
-                    <li><strong>测试与部署。</strong>用自动化脚本检查数值和交互；为交付版本添加域名守卫，并将无域名限制的维护副本单独保存，不放入公开部署目录。</li>
+                    <li><strong>先核对课程。</strong>读取课程作业3与实验文档，确认数字单元电路包括全加器、74LS138、74LS161、74LS194、555 定时器等，最终选定 74LS161 与 74LS194。</li>
+                    <li><strong>功能表先行。</strong>先让 AI 写清芯片引脚、有效电平与模式表，再由人工对照教材与作业3核对，确认后再写界面代码。</li>
+                    <li><strong>模型与测试。</strong>先实现纯逻辑函数并用 Node 覆盖 15 个测试场景，模型稳定后再接入 UI。</li>
+                    <li><strong>实现与可视化。</strong>先完成 SVG 引脚级功能测试电路与输入开关，再接入 LED、七段显示、自动/手动时钟与时序波形。</li>
+                    <li><strong>验收与部署。</strong>用无头浏览器逐项验证交互和域名守卫；交付版本只在 pangxu.net 启动，无域名限制的维护副本单独保存。</li>
                   </ol>
                 </div>
                 <div class="r-block">
                   <h5>人工核对：AI 提速，但不代替判断</h5>
                   <ul class="r-list r-list-check">
-                    <li>重新推导 <em>H(s)</em>、<em>f₀</em>、<em>Q</em> 与 <em>f₋₃dB</em> 的表达式，核对代码中的符号与系数。</li>
-                    <li>用独立数值脚本复算默认工作点与 7 个扫频点，确认页面读数一致。</li>
-                    <li>检查极端参数：K = 1（Rg 开路）、K = 2.5（Q = 2）、R/C 两端值以及 10 f₀ 的阻带读数。</li>
-                    <li>确认最大输出电压不超过 ±15 V 供电下的线性范围；确认 K &lt; 3 的稳定性边界在控件范围内不会被越过。</li>
-                    <li>检查域名守卫：只有在主机名严格等于 <code>pangxu.net</code> 且页面未被 iframe 嵌入时才启动。</li>
+                    <li>对照 74LS161 功能表确认：<em>CLR</em> 异步清零优先，<em>LOAD</em> 同步置数，计数只在 ENP=ENT=1 的上升沿发生，RCO 由 ENT 门控。</li>
+                    <li>对照 74LS194 功能表确认四种模式下的移位方向与串行输入位置：右移 QA←SR，左移 QD←SL，并行置数 QA..QD←A..D。</li>
+                    <li>用 Node 测试检查 15 个逻辑场景，包括所有模式优先级与函数不修改输入状态。</li>
+                    <li>检查引脚号与逻辑名的对应关系：74LS161 的 A–D 对应 D0–D3、QA–QD 对应 Q0–Q3；74LS194 的 QA–QD 与 A–D 分别在输出与并行输入侧。</li>
+                    <li>检查域名守卫：只有主机名严格等于 <code>pangxu.net</code> 且页面未被嵌入 iframe 时才启动。</li>
                   </ul>
                   <div class="r-callout">
-                    <strong>结论：</strong>AI 工具显著缩短了“公式 → 代码 → 多视图一致刷新”的实现时间；关键公式、参数边界与验收结果均经过独立核对，页面没有运行时 AI 依赖。
+                    <strong>结论：</strong>AI 工具显著缩短了从功能表到可交互界面的实现时间；选题、有效电平、优先级与验收结果都经过人工核对，页面没有运行时 AI 依赖。
                   </div>
                 </div>
               </div>
@@ -846,76 +1156,61 @@
             <section class="report-panel" id="panel-process" role="tabpanel" aria-labelledby="tab-process" data-report-panel="process" tabindex="0" hidden>
               <div class="panel-head">
                 <p class="panel-kicker">02 / DESIGN PROCESS</p>
-                <h4>五步设计过程：从作业指标到可部署的交互实验台</h4>
-                <p>设计目标是让“电路—公式—参数—波形—数据”形成闭环：每拖动一次滑块，所有视图都必须依据同一个模型同步更新，而不是彼此独立的演示动画。</p>
+                <h4>设计过程：从课程里的两颗芯片，到可操作的时序实验</h4>
+                <p>设计目标是让“功能表—输入电平—LED 状态—时序波形”形成闭环：每次拨动开关或给出上升沿，所有视图都依据同一套逻辑模型同步更新。</p>
               </div>
 
               <div class="process-step">
                 <div class="step-index">01</div>
                 <div class="step-body">
-                  <h5>选题与指标</h5>
-                  <p>作业要求自选任一模拟/数字单元电路，制作网页版、交互式、动态仿真实验项目，并包含准确的电路图、主要实验原理与步骤、输入/输出实时结果与波形、参数实时调节控件以及测试结果说明。综合实现难度与展示效果，选择<strong>二阶 Sallen–Key 有源低通滤波器</strong>：它是有源滤波的经典单元电路，只用电阻、电容和一个运放，却能通过 <em>K</em> 同时改变 Q、通带增益与谐振峰，非常适合交互调参。</p>
+                  <h5>选题来源与实验目标</h5>
+                  <p>本设计的选题直接来自课程作业3：<strong>74LS161 功能测试</strong>、<strong>74LS194 功能测试</strong> 以及 <strong>用 74LS161 构成的十六进制计数器</strong>。作业3中已经用 Multisim 验证过这两颗芯片的逻辑功能，本实验把同样的功能表做成可交互的网页：既保留“拨开关、看探针”的功能测试方式，又增加连续时钟、单步上升沿、七段显示与时序波形，便于观察状态随时间的迁移。</p>
                 </div>
               </div>
 
               <div class="process-step">
                 <div class="step-index">02</div>
                 <div class="step-body">
-                  <h5>拓扑与传递函数</h5>
-                  <p>采用等值 RC 设计：<em>R1 = R2 = R</em>、<em>C1 = C2 = C</em>，<em>C1</em> 从中间节点 A 反馈到运放输出，<em>C2</em> 从同相输入端 B 旁路到地，运放接成同相放大器，增益 <em>K = 1 + Rf / Rg</em>。对节点 A、B 列 KCL，并利用 <em>Vout = K·VB</em> 消元，可得一般形式：</p>
+                  <h5>74LS161 的逻辑与优先级</h5>
+                  <p>74LS161 是四位同步二进制加法计数器，采用上升沿触发。CLR 为异步清零（低电平有效），LOAD 为同步并行置数（低电平有效），ENP、ENT 为计数使能（高电平有效）。优先级为 CLR → LOAD → 计数 → 保持；其中 CLR 不等待时钟，LOAD 与计数都只在 CLK 上升沿生效。</p>
                   <div class="formula-card">
-                    <div><span>一般形式</span><code>H(s) = K / [R1R2C1C2·s² + (C2(R1 + R2) + R1C1(1 − K))·s + 1]</code></div>
-                    <div><span>等值 RC</span><code>H(s) = K / [1 + (3 − K)RC·s + (RC·s)²]</code></div>
-                    <div><span>特征量</span><code>f₀ = 1/(2πRC)　　Q = 1/(3 − K)　　ζ = (3 − K)/2</code></div>
-                    <div><span>幅频与相频</span><code>|H(jf)| = K / √[(1 − u²)² + (u(3 − K))²]　　φ = −atan2[u(3 − K), 1 − u²]　　u = f/f₀</code></div>
+                    <div><span>清零</span><code>CLR = 0：Q⁺ = 0000（异步，立即生效）</code></div>
+                    <div><span>置数</span><code>CLR = 1、LOAD = 0、CLK↑：Q⁺ = D3 D2 D1 D0</code></div>
+                    <div><span>计数</span><code>CLR = LOAD = ENP = ENT = 1、CLK↑：Q⁺ = (Q + 1) mod 16</code></div>
+                    <div><span>进位</span><code>RCO = ENT · Q3 · Q2 · Q1 · Q0（组合输出，Q = 1111 且 ENT = 1 时为 1）</code></div>
                   </div>
-                  <p>令 <em>b = 3 − K</em>，由 <em>|H| = K/√2</em>（相对通带下降 3 dB）得到 <em>u⁴ + (b² − 2)u² − 1 = 0</em>，取正根：<em>u₃² = [2 − b² + √((b² − 2)² + 4)] / 2</em>，于是 <em>f₋₃dB = u₃ f₀</em>。当 <em>K = 3 − √2 ≈ 1.586</em> 时，<em>b² = 2</em>、<em>u₃ = 1</em>、<em>Q = 1/√2</em>，即巴特沃斯最大平坦响应。由于 <em>K</em> 必须小于 3 才稳定，本设计把上限控制在 2.5，对应 <em>Q = 2</em>。</p>
+                  <p>需要注意两个容易忽略的细节：其一，LOAD 的优先级高于计数，并且不受 ENP、ENT 影响；其二，RCO 是组合逻辑输出，只取决于 ENT 与 Q 是否为 1111，并不需要等到下一个时钟沿。本实验的次态说明与测试用例都专门覆盖了这两点。</p>
                 </div>
               </div>
 
               <div class="process-step">
                 <div class="step-index">03</div>
                 <div class="step-body">
-                  <h5>参数范围与线性余量</h5>
-                  <p>选择真实可买的元件序列：电阻使用 E24 序列（1 kΩ–100 kΩ），电容使用 E12 序列（1 nF–100 nF），保证 1 kΩ/1 nF 与 100 kΩ/100 nF 两个端点仍能覆盖约 15.9 Hz–159.2 kHz 的特征频率。运放采用 ±15 V 双电源、理想小信号模型；输入峰值限制在 0.10–2.00 Vp。最坏情况下 <em>K</em> = 2.5、<em>A</em> = 2.00 Vp 时，谐振峰处输出峰值约为 2.00 × 5.164 = 10.33 Vp，仍低于 15 V 电源轨，避免在界面允许范围内出现明显的削顶。</p>
-                  <div class="table-scroll">
-                    <table class="spec-table">
-                      <caption>表 2-1　参数定义与调节范围</caption>
-                      <thead>
-                        <tr><th>符号</th><th>含义</th><th>范围 / 取值</th><th>步进或序列</th><th>默认值</th></tr>
-                      </thead>
-                      <tbody>
-                        <tr><td><code>R</code></td><td>R1 = R2，滤波电阻</td><td>1 kΩ – 100 kΩ</td><td>E24，共 49 档</td><td>10 kΩ</td></tr>
-                        <tr><td><code>C</code></td><td>C1 = C2，滤波电容</td><td>1 nF – 100 nF</td><td>E12，共 25 档</td><td>10 nF</td></tr>
-                        <tr><td><code>K</code></td><td>同相放大增益</td><td>1.000 – 2.500</td><td>0.001</td><td>1.586</td></tr>
-                        <tr><td><code>Rf</code></td><td>反馈电阻（固定）</td><td>10 kΩ</td><td>—</td><td>10 kΩ</td></tr>
-                        <tr><td><code>Rg</code></td><td>由 K 反算的接地电阻</td><td>Rg = Rf / (K − 1)</td><td>K = 1 时开路</td><td>17.06 kΩ</td></tr>
-                        <tr><td><code>A</code></td><td>输入正弦峰值</td><td>0.10 – 2.00 Vp</td><td>0.01 Vp</td><td>1.00 Vp</td></tr>
-                        <tr><td><code>f<sub>in</sub></code></td><td>输入正弦频率</td><td>1 Hz – 2 MHz</td><td>对数刻度</td><td>f₀ ≈ 1.592 kHz</td></tr>
-                        <tr><td><code>f₀</code></td><td>特征频率（派生）</td><td>15.92 Hz – 159.2 kHz</td><td>随 R、C 改变</td><td>1.592 kHz</td></tr>
-                      </tbody>
-                    </table>
+                  <h5>74LS194 的四种工作模式</h5>
+                  <p>74LS194 是四位双向通用移位寄存器，模式由 S1、S0 决定；CLR 为异步清零（低电平有效），CLK 上升沿触发。四种模式如下：</p>
+                  <div class="formula-card">
+                    <div><span>保持 00</span><code>QA..QD 保持不变（与 SR、SL、A–D 及时钟无关）</code></div>
+                    <div><span>右移 01</span><code>QA ← SR，QB ← QA，QC ← QB，QD ← QC（数据从 QA 移向 QD）</code></div>
+                    <div><span>左移 10</span><code>QD ← SL，QC ← QD，QB ← QC，QA ← QB（数据从 QD 移向 QA）</code></div>
+                    <div><span>置数 11</span><code>QA..QD ← A B C D（并行置数，只取并行输入端）</code></div>
                   </div>
+                  <p>作业3的测试要求按“清零→并行置数→右移→左移→保持”的顺序逐项验证。交互页面把这几项做成快速预设与单步时钟，方便逐条复现；同时把 S1S0、SR、SL、A–D 都做成可拨动开关，便于观察“只改输入、不给时钟”时输出不变，从而理解“上升沿触发”的含义。</p>
                 </div>
               </div>
 
               <div class="process-step">
                 <div class="step-index">04</div>
                 <div class="step-body">
-                  <h5>交互与可视化实现</h5>
-                  <p>界面层与模型层分离：<code>model.js</code> 只暴露无副作用的 <code>design()</code>、<code>responseAt()</code>、<code>compute()</code>；<code>app.js</code> 维护一份参数状态，并在每次输入后重新计算当前设计量与工作点，再统一刷新数值、SVG 标注、示波器、Bode 图与测试表。这样可以从结构上避免“滑块改了但曲线没变”或“不同视图使用不同公式”的不一致问题。</p>
-                  <div class="flow-row" aria-label="数据流">
-                    <span>用户输入</span><i aria-hidden="true">→</i>
-                    <span>参数状态</span><i aria-hidden="true">→</i>
-                    <span>纯函数模型</span><i aria-hidden="true">→</i>
-                    <span>DOM / SVG / Canvas</span><i aria-hidden="true">→</i>
-                    <span>读数与图表</span>
+                  <h5>软件结构与交互实现</h5>
+                  <div class="formula-card">
+                    <div><span>数据流</span><code>输入开关 / 自动时钟 → 纯逻辑函数 → 芯片状态 → LED、七段显示、次态说明、时序波形</code></div>
                   </div>
+                  <p><code>model.js</code> 只暴露无副作用的纯函数：<code>edge161</code>、<code>applyAsync161</code>、<code>rco161</code>、<code>edge194</code>、<code>applyAsync194</code> 等；<code>app.js</code> 负责维护输入状态、时钟相位与最近 10 个时钟周期的波形历史，再统一刷新所有视图。这样可以从结构上避免“LED 变了但波形没变”或“表格行与当前模式不一致”的问题。</p>
                   <ul class="r-list">
-                    <li><strong>示波器：</strong>以 2 个周期为窗口，按解析式 <em>v<sub>in</sub>(t) = A·cos(ωt)</em>、<em>v<sub>out</sub>(t) = A·|H|·cos(ωt + φ)</em> 直接采样；扫描光标做慢放移动，光标处显示两个通道的瞬时点，避免高频时波形“频闪”。</li>
-                    <li><strong>Bode 图：</strong>横轴 1 Hz–2 MHz 对数刻度，幅频固定 −60…+20 dB，相频 0…−180°；绘制 f₀ 虚线、当前频率实线和当前点，并支持指针悬停读取任意频点。</li>
-                    <li><strong>七点扫频：</strong>按 0.1、0.25、0.5、1、2、5、10 倍 f₀ 计算，展示增益、相对通带变化、相位、输出 Vpp 与所在区域；行点击即载入频率，CSV 导出包含原始参数与全部数值。</li>
-                    <li><strong>可访问性：</strong>所有滑块带 <code>label</code> 与动态 <code>aria-valuetext</code>；页签支持方向键、Home、End；表格行可键盘激活；在“减少动态效果”系统偏好下默认暂停扫描。</li>
+                    <li><strong>时钟：</strong>每个模块都有“自动 / 手动”两种时钟源。自动模式用频率滑块（0.5–10 Hz）控制上升沿间隔，可暂停/继续；手动模式通过“单步时钟”产生一个上升沿。无论哪种模式，CLR=0 都会立即异步清零。</li>
+                    <li><strong>快速预设：</strong>74LS161 提供清零、置数 1010、连续计数、保持；74LS194 提供清零、置数 1010、右移、左移、保持，一键进入课程作业3中的对应测试条件。</li>
+                    <li><strong>时序波形：</strong>以“1 格 = 1 个时钟周期”保存最近 10 个周期的状态快照，按方波方式绘制 CLK 与各输出位；自动时钟与手动单步共用同一份历史。</li>
+                    <li><strong>功能表联动：</strong>页面下方的两张功能表会依据当前 CLR、LOAD、ENP、ENT、S1、S0 高亮当前模式，74LS161 还会同步高亮 16 个计数状态中的当前值。</li>
                   </ul>
                 </div>
               </div>
@@ -924,10 +1219,8 @@
                 <div class="step-index">05</div>
                 <div class="step-body">
                   <h5>部署与访问限制</h5>
-                  <p>页面不依赖构建工具或后端服务，所有资源使用相对路径，可直接放到任意静态托管。为满足“只能在授权仓库/域名使用”的要求，交付版本在 <code>&lt;head&gt;</code> 内联守卫与 <code>app.js</code> 启动处做两次检查：主机名必须严格等于 <code>pangxu.net</code>，且页面不得位于 iframe 中，否则停止初始化并显示拒绝页。CSS/JS 的其余部分不包含远程请求，页面也不会向第三方统计或上传数据。</p>
-                  <div class="r-callout">
-                    <strong>说明：</strong>域名守卫属于前端访问控制，可阻止交付副本在未授权域名上直接运行，并抬高直接复制的成本；它不能替代私有仓库、服务端鉴权或 CDN 访问策略。真正的“只允许通过仓库访问”需要配合私有仓库与带身份验证的部署方式。当前交付目录只包含域名锁定版本。
-                  </div>
+                  <p>页面不依赖构建工具或后端服务，所有资源使用相对路径。交付版本在 HTML 头部内联守卫与 app.js 启动处做两次检查：主机名必须严格等于 <code>pangxu.net</code>，且页面不得位于 iframe 中，否则停止初始化并显示拒绝页。应用入口还要求内联守卫已成功写入标志，避免只删除其中一处检查即可绕过。</p>
+                  <p>无域名限制的维护副本单独保存，不随部署目录发布。域名守卫属于前端访问控制，能阻止副本在未授权域名直接运行并提高复制成本，但不能替代私有仓库、服务端鉴权或 CDN 访问策略。</p>
                 </div>
               </div>
             </section>
@@ -936,68 +1229,69 @@
             <section class="report-panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" data-report-panel="results" tabindex="0" hidden>
               <div class="panel-head">
                 <p class="panel-kicker">03 / RESULTS</p>
-                <h4>设计结果：一个页面，五种观察同一电路的方式</h4>
-                <p>最终交付是一个可直接静态部署的单页应用：电路原理图、参数控制台、实时示波器、Bode 图、七点测试表与五段式实验档案全部在同一页面中，共享同一套模型与参数状态。</p>
+                <h4>设计结果：两块实验面板，共用一套观测台</h4>
+                <p>最终交付是一个可直接静态部署的单页应用：74LS161 与 74LS194 两块实验面板通过页签切换，共用同一个输出观测区和时序波形区；功能表与测试说明在下方联动。</p>
               </div>
 
               <div class="result-grid">
                 <article class="r-card result-card">
                   <span class="r-num">A</span>
-                  <h5>动态电路原理图</h5>
-                  <p>SVG 绘制 Sallen–Key 完整拓扑：输入端子、R1、R2、C1 反馈支路、C2 旁路支路、运放 OP1、Rf/Rg 增益网络与节点 A/B。R、C、Rg、K、输入频率和幅值均随滑块实时更新。</p>
+                  <h5>引脚级功能测试电路</h5>
+                  <p>74LS161 与 74LS194 均用 SVG 绘制 DIP-16 引脚级功能测试电路：左侧是控制/数据开关，中间是带引脚号的芯片本体，右侧是 Q 输出的 LED 指示。</p>
                 </article>
                 <article class="r-card result-card">
                   <span class="r-num">B</span>
-                  <h5>实时示波器</h5>
-                  <p>深色示波器屏幕同时显示 CH1 输入与 CH2 输出，窗口固定为 2T；扫描光标、峰值点和通道读数同步更新，支持暂停/继续。右侧给出 V<sub>in,pp</sub>、V<sub>out,pp</sub>、增益 dB、线性倍数与相位读数。</p>
+                  <h5>开关与单步上升沿</h5>
+                  <p>CLR、LOAD、ENP、ENT、D3–D0、S1S0、SR、SL、A–D 均可拨动；单步时钟产生一个上升沿，自动时钟支持 0.5–10 Hz 连续运行与暂停。</p>
                 </article>
                 <article class="r-card result-card">
                   <span class="r-num">C</span>
-                  <h5>Bode 图与工作点解读</h5>
-                  <p>幅频与相频双面板，对数频率网格、f₀ 标记、当前频率标记、悬停游标与三行提示；右侧“工作点解读”实时判断通带、过渡带、f₀ 点或阻带，并给出谐振峰提示与公式。</p>
+                  <h5>LED 与七段数码管</h5>
+                  <p>74LS161 的 Q3–Q0 同时用四位 LED 和十六进制七段数码管显示；74LS194 用 QA–QD 四位 LED 与模式卡片显示。高电平有绿色发光反馈。</p>
                 </article>
                 <article class="r-card result-card">
                   <span class="r-num">D</span>
-                  <h5>参数调节与快捷跳转</h5>
-                  <p>输入频率、幅值、R、C、K 五个滑块；临界阻尼、巴特沃斯、高 Q 三个增益预设；0.1 f₀、f₀、f₋₃dB、10 f₀ 四个频率跳转；一键恢复默认。R/C 使用 E24/E12 序列，读数均为真实元件值。</p>
+                  <h5>十周期时序波形</h5>
+                  <p>深色示波器区域绘制 CLK 与各输出位的方波，每格代表一个时钟周期；74LS161 还显示 RCO，最新周期在右侧。</p>
                 </article>
                 <article class="r-card result-card">
                   <span class="r-num">E</span>
-                  <h5>七点自动测试与导出</h5>
-                  <p>当前参数下自动计算 7 个频点，展示增益、相对通带、相移、输出 Vpp 与区域；点击行即可将信号源跳到该频率，一键导出带 BOM 的 UTF-8 CSV，便于粘贴进实验报告。</p>
+                  <h5>功能表与状态联动</h5>
+                  <p>74LS161 功能表、16 状态循环条、74LS194 功能表都会随当前输入实时高亮；实验台还给出下一边沿的动作说明。</p>
                 </article>
                 <article class="r-card result-card">
                   <span class="r-num">F</span>
-                  <h5>静态部署与访问限制</h5>
-                  <p>无第三方库、无远程字体、无后端接口；所有脚本与样式均为本地文件。内联 + 应用入口双重域名检查，仅 pangxu.net 可启动，并禁止 iframe 嵌入；交付目录不包含无域名限制的构建。</p>
+                  <h5>纯静态部署与域名守卫</h5>
+                  <p>零第三方运行时依赖；内联与应用入口双重域名检查，仅 pangxu.net 启动并禁止 iframe 嵌入；交付目录不包含无域名限制版本。</p>
                 </article>
               </div>
 
               <div class="r-grid-2">
                 <div class="r-block">
-                  <h5>默认参数下的关键读数</h5>
-                  <p>默认状态对应 R = 10 kΩ、C = 10 nF、K = 1.586、A = 1.00 Vp，输入频率对齐 f₀。下表中的数值与上方实验台、Bode 图及自动测试表一致。</p>
-                  <div class="readout-grid">
-                    <div><span>特征频率 f₀</span><strong>1.592 kHz</strong></div>
-                    <div><span>−3 dB 截止频率</span><strong>1.592 kHz</strong></div>
-                    <div><span>品质因数 Q</span><strong>0.707</strong></div>
-                    <div><span>阻尼比 ζ</span><strong>0.707</strong></div>
-                    <div><span>通带增益</span><strong>+4.006 dB</strong></div>
-                    <div><span>f₀ 处增益</span><strong>+0.997 dB</strong></div>
-                    <div><span>f₀ 处相移</span><strong>−90.0°</strong></div>
-                    <div><span>输出峰峰值（A = 1 Vp）</span><strong>2.243 V</strong></div>
+                  <h5>默认状态下的两种实验台</h5>
+                  <div class="table-scroll">
+                    <table class="spec-table compact">
+                      <thead>
+                        <tr><th>模块</th><th>默认输入</th><th>时钟</th><th>默认现象</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>74LS161</strong></td><td>CLR=LOAD=ENP=ENT=1，D=0000</td><td>自动，2.0 Hz</td><td>从 0000 连续计数到 1111 再回到 0000；Q=1111 时 RCO=1</td></tr>
+                        <tr><td><strong>74LS194</strong></td><td>CLR=1，S1S0=00，A–D=0000，SR=SL=0</td><td>手动</td><td>上电后 QA..QD=0000；等待用户选择模式并给出单步上升沿</td></tr>
+                      </tbody>
+                    </table>
                   </div>
+                  <p>当 74LS161 连续计数时，右上角观测台会同步显示 Q3..Q0、十六进制七段显示、计数值、RCO 与次态说明；切换到 74LS194 后，观测台自动切换为 QA..QD、模式卡片与移位方向说明。</p>
                 </div>
                 <div class="r-block">
                   <h5>指标完成情况</h5>
                   <ul class="r-list r-list-check">
-                    <li><strong>准确的电路图：</strong>等值 RC Sallen–Key 拓扑、节点与元件标注完整，参数与控件同步。</li>
-                    <li><strong>原理与步骤说明：</strong>四个主区块 + 五页实验档案 + 动态“工作点解读”与“怎么读这张表”。</li>
-                    <li><strong>输入/输出实时结果：</strong>示波器读数、Bode 读数、工作点卡片与自动测试表实时更新。</li>
-                    <li><strong>波形图：</strong>2T 时域波形 + 扫描光标；Bode 幅频/相频曲线与悬停读数。</li>
-                    <li><strong>参数调节：</strong>5 个滑块、3 个预设、4 个跳转、1 个复位；数值与图表即时刷新。</li>
-                    <li><strong>测试结果说明：</strong>7 点扫频表、动态摘要、CSV 导出、设计报告测试数据与结论。</li>
-                    <li><strong>静态部署：</strong>零构建、零依赖；域名锁定版可直接上传到任意静态托管。</li>
+                    <li><strong>准确的电路图：</strong>两颗芯片的 DIP-16 引脚号、逻辑名、有效电平与输入/输出连线完整，参数来源与课程作业3一致。</li>
+                    <li><strong>原理与步骤说明：</strong>功能表、优先级说明、五步设计过程与十项必测动作均已写入页面。</li>
+                    <li><strong>实时输入/输出结果：</strong>输入开关、LED、七段显示、当前值、RCO/模式与次态说明实时更新。</li>
+                    <li><strong>波形图：</strong>CLK、Q/QA–QD 与 RCO 的十周期时序图，自动与手动操作共用历史。</li>
+                    <li><strong>参数调节：</strong>控制电平、数据位、工作模式、时钟频率、自动/手动、暂停、单步与预设。</li>
+                    <li><strong>测试结果说明：</strong>两张功能表、十六进制状态循环、次态说明与“测试要点”区块。</li>
+                    <li><strong>静态部署：</strong>零构建、零依赖，可直接上传到任意静态托管。</li>
                   </ul>
                 </div>
               </div>
@@ -1007,65 +1301,66 @@
             <section class="report-panel" id="panel-tuning" role="tabpanel" aria-labelledby="tab-tuning" data-report-panel="tuning" tabindex="0" hidden>
               <div class="panel-head">
                 <p class="panel-kicker">04 / TUNING &amp; TESTS</p>
-                <h4>调参测试：改变 K、R、C、A 与频率，验证五条预期</h4>
-                <p>测试条件：R = 10 kΩ、C = 10 nF、A = 1.00 Vp、±15 V 理想运放模型。除非特别说明，输入频率取当前 f₀ = 1.592 kHz。以下数据由同一模型计算，可在上方“七点自动扫频”和 CSV 导出中复现。</p>
+                <h4>调参测试：逐条复现作业3的功能测试</h4>
+                <p>测试分两部分：先用 Node.js 对纯逻辑模型做单元测试，再在网页实验台上用真实按钮、预设、单步时钟与自动时钟复现。下表是 74LS161 与 74LS194 的关键功能测试记录。</p>
               </div>
 
               <div class="table-scroll">
                 <table class="spec-table compact">
-                  <caption>表 4-1　改变增益 K 时的工作点（f = f₀，R = 10 kΩ，C = 10 nF，A = 1.00 Vp）</caption>
+                  <caption>表 4-1　74LS161 功能测试记录（模型与实验台结果）</caption>
                   <thead>
-                    <tr><th>K</th><th>Q = 1/(3−K)</th><th>f₋₃dB</th><th>通带增益</th><th>f₀ 处 |H|</th><th>相移</th><th>输出 Vpp</th><th>现象</th></tr>
+                    <tr><th>序号</th><th>操作 / 条件</th><th>预期结果</th><th>结果</th></tr>
                   </thead>
                   <tbody>
-                    <tr><td class="mono">1.000</td><td class="mono">0.500</td><td class="mono">1.024 kHz</td><td class="mono">0.000 dB</td><td class="mono">−6.021 dB</td><td class="mono">−90.0°</td><td class="mono">1.000 V</td><td>临界阻尼，无谐振峰</td></tr>
-                    <tr><td class="mono">1.586</td><td class="mono">0.707</td><td class="mono">1.592 kHz</td><td class="mono">+4.006 dB</td><td class="mono">+0.997 dB</td><td class="mono">−90.0°</td><td class="mono">2.243 V</td><td>巴特沃斯，最大平坦</td></tr>
-                    <tr><td class="mono">2.500</td><td class="mono">2.000</td><td class="mono">2.363 kHz</td><td class="mono">+7.959 dB</td><td class="mono">+13.979 dB</td><td class="mono">−90.0°</td><td class="mono">10.000 V</td><td>谐振峰明显，f<sub>r</sub> ≈ 1.489 kHz</td></tr>
+                    <tr><td class="mono">1</td><td class="mono">CLR=0，原状态 1001，任意 CLK</td><td>Q3..Q0=0000，RCO=0</td><td>符合</td></tr>
+                    <tr><td class="mono">2</td><td class="mono">CLR=1，LOAD=0，ENP=ENT=0，D=1010，↑</td><td>Q3..Q0=1010</td><td>符合</td></tr>
+                    <tr><td class="mono">3</td><td class="mono">CLR=LOAD=ENP=ENT=1，Q=1111 时给 ↑</td><td>上升沿前 RCO=1；沿后 Q=0000，RCO=0</td><td>符合</td></tr>
+                    <tr><td class="mono">4</td><td class="mono">Q=0110，ENP=0，ENT=1，给 ↑</td><td>Q 保持 0110</td><td>符合</td></tr>
+                    <tr><td class="mono">5</td><td class="mono">Q=1111，ENT=0（CLR=LOAD=1）</td><td>RCO=0</td><td>符合</td></tr>
                   </tbody>
                 </table>
               </div>
 
               <div class="table-scroll">
                 <table class="spec-table compact">
-                  <caption>表 4-2　默认参数下的七点扫频（R = 10 kΩ，C = 10 nF，K = 1.586，A = 1.00 Vp）</caption>
+                  <caption>表 4-2　74LS194 功能测试记录（模型与实验台结果）</caption>
                   <thead>
-                    <tr><th>f/f₀</th><th>频率</th><th>增益 |H|</th><th>相对通带</th><th>相移 φ</th><th>输出 Vpp</th><th>区域</th></tr>
+                    <tr><th>序号</th><th>操作 / 条件</th><th>预期结果</th><th>结果</th></tr>
                   </thead>
                   <tbody>
-                    <tr><td class="mono">0.10</td><td class="mono">159.2 Hz</td><td class="mono">+4.006 dB</td><td class="mono">0.000 dB</td><td class="mono">−8.13°</td><td class="mono">3.172 V</td><td>通带</td></tr>
-                    <tr><td class="mono">0.25</td><td class="mono">397.9 Hz</td><td class="mono">+3.989 dB</td><td class="mono">−0.017 dB</td><td class="mono">−20.66°</td><td class="mono">3.166 V</td><td>通带</td></tr>
-                    <tr><td class="mono">0.50</td><td class="mono">795.8 Hz</td><td class="mono">+3.743 dB</td><td class="mono">−0.263 dB</td><td class="mono">−43.31°</td><td class="mono">3.078 V</td><td>通带</td></tr>
-                    <tr><td class="mono">1.00</td><td class="mono">1.592 kHz</td><td class="mono">+0.997 dB</td><td class="mono">−3.009 dB</td><td class="mono">−90.00°</td><td class="mono">2.243 V</td><td>f₀ 点</td></tr>
-                    <tr><td class="mono">2.00</td><td class="mono">3.183 kHz</td><td class="mono">−8.298 dB</td><td class="mono">−12.304 dB</td><td class="mono">−136.69°</td><td class="mono">0.769 V</td><td>过渡带</td></tr>
-                    <tr><td class="mono">5.00</td><td class="mono">7.958 kHz</td><td class="mono">−23.960 dB</td><td class="mono">−27.966 dB</td><td class="mono">−163.59°</td><td class="mono">0.127 V</td><td>阻带</td></tr>
-                    <tr><td class="mono">10.00</td><td class="mono">15.92 kHz</td><td class="mono">−35.994 dB</td><td class="mono">−40.000 dB</td><td class="mono">−171.87°</td><td class="mono">0.0317 V</td><td>阻带</td></tr>
+                    <tr><td class="mono">1</td><td class="mono">CLR=0，原状态 1010，任意时钟</td><td>QA..QD=0000</td><td>符合</td></tr>
+                    <tr><td class="mono">2</td><td class="mono">CLR=1，S1S0=11，A–D=1010，↑</td><td>QA..QD=1010</td><td>符合</td></tr>
+                    <tr><td class="mono">3</td><td class="mono">原状态 1010，S1S0=01，SR=1，↑</td><td>右移：QA..QD=1101</td><td>符合</td></tr>
+                    <tr><td class="mono">4</td><td class="mono">原状态 1101，S1S0=10，SL=0，↑</td><td>左移：QA..QD=1010</td><td>符合</td></tr>
+                    <tr><td class="mono">5</td><td class="mono">原状态 1010，S1S0=00，SR=SL=1，↑</td><td>保持：QA..QD=1010</td><td>符合</td></tr>
                   </tbody>
                 </table>
               </div>
 
               <div class="r-grid-2">
                 <div class="r-block">
-                  <h5>五条预期与实测现象</h5>
+                  <h5>时钟与交互测试</h5>
                   <ul class="r-list r-list-check">
-                    <li><strong>K 只改变 Q、通带增益与谐振峰，不改变 f₀。</strong>K 从 1.000 增至 2.500，Q 从 0.500 增至 2.000，通带增益从 0.000 dB 增至 +7.959 dB；f₀ 始终为 1.592 kHz。</li>
-                    <li><strong>K &gt; 1.586 后出现谐振峰。</strong>K = 2.500 时 f<sub>r</sub> ≈ 1.489 kHz，峰值增益 ×5.164（+14.260 dB）；K → 3 时 Q → ∞，电路进入自激边界，因此本设计把 K 限制在 2.500。</li>
-                    <li><strong>R、C 只移动 f₀，不改变曲线形状。</strong>R 从 10 kΩ 改为 20 kΩ，f₀ 降为 795.8 Hz；C 从 10 nF 改为 22 nF，f₀ 降为 723.4 Hz；固定 K 时 Q 与相对通带的曲线不变。</li>
-                    <li><strong>输入幅值只按比例缩放输出。</strong>A 从 1.00 Vp 翻倍到 2.00 Vp 时，输出 Vpp 翻倍，增益 dB、相位与 f₀ 均不变。</li>
-                    <li><strong>频率越高，衰减越快。</strong>远低于 f₀ 时增益趋近 K；10 f₀ 处相对通带正好下降 40.000 dB，体现二阶低通的 −40 dB/十倍频渐近斜率；f₀ 处相移恰为 −90°。</li>
+                    <li><strong>上升沿触发：</strong>只改变 LOAD、ENP、ENT、D、S1S0、SR、SL 或 A–D，不产生时钟沿时输出不变（CLR=0 的异步清零除外）。</li>
+                    <li><strong>自动时钟：</strong>74LS161 在 0.5–10 Hz 范围内连续计数；调频率只改变计数速度，不改变状态序列与逻辑结果。</li>
+                    <li><strong>手动单步：</strong>每点一次“单步时钟”恰好产生一个上升沿，便于逐状态观察 LED 与时序波形。</li>
+                    <li><strong>异步清零：</strong>在自动计数过程中按下 CLR=0，当前状态立即变为 0000；恢复 CLR=1 后，后续时钟从 0000 继续计数。</li>
+                    <li><strong>RCO 组合逻辑：</strong>在 Q=1111 时，切换 ENT 可立即看到 RCO 变化，不需要等待时钟。</li>
                   </ul>
                 </div>
                 <div class="r-block">
                   <h5>复现步骤</h5>
                   <ol class="r-steps">
-                    <li>点击“恢复默认”，此时 R = 10 kΩ、C = 10 nF、K = 1.586、A = 1.00 Vp、f<sub>in</sub> = f₀。</li>
-                    <li>把“输入幅值”改为 2.00 Vp，观察输出 Vpp 是否变为 2 倍，而 dB 与相位读数不变；随后恢复 1.00 Vp。</li>
-                    <li>依次点击“临界阻尼”“巴特沃斯”“高 Q 谐振”，比较示波器输出幅度、Bode 图 f₀ 附近形状与工作点解读中的 Q。</li>
-                    <li>在 K = 2.500 时点击“f = f₀”，记录输出 Vpp 与相移；再拖动输入频率，观察谐振峰两侧的幅度变化。</li>
-                    <li>切换到 R = 20 kΩ 或 C = 22 nF，确认 f₀ 读数与 Bode 图 f₀ 虚线同步平移，而 Q 不变。</li>
-                    <li>在“七点自动扫频”中点击每一行，核对示波器读数与表格一致；点击“导出 CSV”保存本次测试记录。</li>
+                    <li>在 74LS161 面板点击“清零”，确认 Q3..Q0=0000；再点击“置数 1010”，给一个单步上升沿，确认显示 1010。</li>
+                    <li>切换到“连续计数”，观察 Q3..Q0 与七段显示从 0 计到 F 后回到 0；在 1111 时确认 RCO 点亮。</li>
+                    <li>把 ENP 置 0，给一个单步时钟，确认输出保持；恢复 ENP=1 后继续计数。</li>
+                    <li>切到 74LS194，点击“置数 1010”，给一个单步上升沿，确认 QA..QD=1010。</li>
+                    <li>依次选择“右移”和“左移”，设置 SR、SL 并单步，核对 QA..QD 的移动方向。</li>
+                    <li>选择“保持”，改变 SR、SL、A–D 后再给时钟，确认输出不变。</li>
                   </ol>
                   <div class="r-callout">
-                    <strong>测试结论：</strong>五条预期全部成立；页面中的 K 预设、滑块、表格与曲线使用同一组公式，没有出现视图之间的数值矛盾。</div>
+                    <strong>测试结论：</strong>两张功能表的所有关键行均已覆盖；74LS161 的异步清零、同步置数、计数保持、回绕与 RCO 门控，以及 74LS194 的四种模式均与理论真值表一致。
+                  </div>
                 </div>
               </div>
             </section>
@@ -1074,64 +1369,63 @@
             <section class="report-panel" id="panel-conclusion" role="tabpanel" aria-labelledby="tab-conclusion" data-report-panel="conclusion" tabindex="0" hidden>
               <div class="panel-head">
                 <p class="panel-kicker">05 / CONCLUSION</p>
-                <h4>设计结论：把抽象公式变成“看得见、拖得动、测得到”的实验</h4>
-                <p>本实验以二阶 Sallen–Key 有源低通滤波器为载体，完成了从理论推导、参数设计、交互实现到自动化测试的完整闭环。页面在纯静态条件下实时计算并绘制电路、波形、频响与测试数据，达到作业4对“网页版、交互式、动态仿真”的全部要求。</p>
+                <h4>设计结论：让功能表“动起来”，也让课程内容真正落地</h4>
+                <p>本实验以课程作业3中的 74LS161 与 74LS194 为对象，完成了从功能表核对、纯逻辑建模、交互实现到自动化测试的完整闭环。页面在纯静态条件下实时计算并绘制电路、LED、七段显示、次态说明与时序波形，达到了作业4对“网页版、交互式、动态仿真”的全部要求。</p>
               </div>
 
               <div class="r-grid-2">
                 <div class="r-block">
                   <h5>主要收获</h5>
                   <ul class="r-list r-list-check">
-                    <li><strong>理论层面：</strong>把传递函数、特征频率、品质因数、截止频率与谐振峰的关系真正联系起来；理解了为什么等值 RC 的单位增益 Sallen–Key 只能得到 Q = 0.5，而巴特沃斯响应需要 K ≈ 1.586。</li>
-                    <li><strong>工程层面：</strong>用参数预算约束输入幅度与增益上限，避免理想模型给出超出 ±15 V 电源轨的“漂亮但不可实现”的结果；用统一模型保证多个视图一致。</li>
-                    <li><strong>交互层面：</strong>把公式转化为可操作的控件：滑块、预设、跳转、表格行点击与 CSV 导出，让调参从“看结果”变成“做实验”。</li>
-                    <li><strong>方法层面：</strong>AI 工具适合承担重复编码、样式实现与自测脚本，但公式符号、参数边界和最终验收必须由人核对；域名守卫与部署策略同样需要用工程思维处理。</li>
+                    <li><strong>时序逻辑：</strong>理解了“组合逻辑看电平、时序逻辑看时钟沿”的本质：RCO 是组合输出，而 Q 只在上升沿按优先级更新。</li>
+                    <li><strong>优先级与有效电平：</strong>通过 CLR、LOAD 的低有效与 ENP、ENT 的高有效，真正记住了 74LS161 功能表中每个“X”的含义。</li>
+                    <li><strong>移位寄存器：</strong>通过右移、左移两种模式，分清了 QA←SR 与 QD←SL 的数据流方向。</li>
+                    <li><strong>工程方法：</strong>用纯函数模型 + 单元测试锁定逻辑，再让多个视图共享同一状态，减少“界面看起来对、逻辑其实错”的风险。</li>
                   </ul>
                 </div>
                 <div class="r-block">
                   <h5>不足与改进方向</h5>
                   <ul class="r-list">
-                    <li><strong>理想化模型：</strong>未考虑运放增益带宽积、压摆率、输入失调、输出饱和、电阻电容容差与温度漂移；在 100 kHz 以上的高频段，真实 LM358 的闭环响应会明显偏离本页面的理想曲线。</li>
-                    <li><strong>拓扑扩展：</strong>可增加高通、带通、带阻切换，或改为可调 R1/R2、C1/C2 的通用 Sallen–Key，以观察非等值设计对 Q 的额外调节。</li>
-                    <li><strong>统计与实测：</strong>可加入蒙特卡洛容差分析，或导入 Multisim/示波器实测数据与页面理论曲线对比。</li>
-                    <li><strong>访问控制：</strong>当前为前端域名守卫；若需要“只能通过仓库访问”的强约束，应把源码放在私有仓库，并配合服务端鉴权、签名 URL 或带访问策略的静态托管，而不是仅依赖客户端校验。</li>
+                    <li><strong>理想化模型：</strong>未模拟 TTL 传输延迟、竞争冒险、毛刺、建立/保持时间与真实电平阈值；这些内容需要结合 Multisim 或实物实验继续观察。</li>
+                    <li><strong>时钟与输入：</strong>当前输入开关是理想逻辑源，未加入机械开关抖动；可以在后续版本加入抖动模型，观察它对计数的影响。</li>
+                    <li><strong>扩展功能：</strong>可增加 74LS161 的模 N 计数反馈、74LS194 的环形/扭环形计数器等扩展任务，进一步连接后续综合设计。</li>
+                    <li><strong>访问控制：</strong>当前为前端域名守卫；若需要“只能通过仓库访问”的强约束，应把源码放在私有仓库，并配合服务端鉴权或带访问策略的静态托管。</li>
                   </ul>
                 </div>
               </div>
 
               <div class="r-callout r-callout-wide">
-                <strong>总结：</strong>最终页面既是实验台，也是实验报告。它让二阶有源低通滤波器的“公式—参数—波形—数据”形成可操作的闭环；在课程作业之外，它也可以作为一个可复用的交互式教学示例，用于有源滤波器、频率响应与品质因数的直观演示。
+                <strong>总结：</strong>这一版实验台没有另选课外电路，而是围绕课程作业3中真实做过的 74LS161 与 74LS194 展开；它既保留了“拨开关、看探针”的实验手感，又用自动时钟、次态说明与时序波形把抽象的功能表变成可以观察、可以验证的动态过程。
               </div>
             </section>
 
-            <p class="report-footnote">注：以上表格数值对应“恢复默认”后的默认参数（R = 10 kΩ、C = 10 nF、K = 1.586、A = 1.00 Vp）。实验台的实时数据会随当前参数变化，二者使用同一传递函数模型。</p>
+            <p class="report-footnote">注：本页的数值、LED 状态与时序波形均由页面内的同一套逻辑模型实时生成；浏览器端的测试记录与 Word 报告中的测试数据来自同一版本代码。</p>
           </div>
         </div>
       </section>
-
 
     </main>
 
     <footer class="site-footer">
       <div class="container footer-grid">
         <div class="footer-brand">
-          <a class="brand brand-light" href="#top" aria-label="SK·LAB 回到顶部">
+          <a class="brand brand-light" href="#top" aria-label="TTL·LAB 回到顶部">
             <span class="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 40 40" width="40" height="40" role="presentation">
                 <rect x="1" y="1" width="38" height="38" rx="11" fill="#f2a541"></rect>
-                <path d="M8 22 C 12 10, 16 10, 20 20 S 28 30, 32 18" fill="none" stroke="#08141f" stroke-width="3.2" stroke-linecap="round"></path>
-                <circle cx="32" cy="18" r="2.7" fill="#08141f"></circle>
+                <path d="M8 25 V17 H15 V25 H22 V13 H28 V25 H32" fill="none" stroke="#08141f" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="32" cy="25" r="2.5" fill="#08141f"></circle>
               </svg>
             </span>
-            <span class="brand-copy"><strong>SK·LAB</strong><small>Sallen–Key 交互仿真实验台</small></span>
+            <span class="brand-copy"><strong>TTL·LAB</strong><small>数字单元电路交互仿真实验台</small></span>
           </a>
-          <p>从传递函数到示波器，从调参到结论，全部在浏览器里实时完成。</p>
+          <p>把 74LS161 与 74LS194 的功能表，变成可以拨动、可以单步、可以看波形的实验。</p>
         </div>
         <nav class="footer-nav" aria-label="页脚导航">
           <span>页面目录</span>
           <a href="#workbench">实验台</a>
-          <a href="#response">频率特性</a>
-          <a href="#test">调参测试</a>
+          <a href="#tables">功能表</a>
+          <a href="#verify">测试要点</a>
           <a href="#report">实验档案</a>
         </nav>
         <div class="footer-meta">
@@ -1141,14 +1435,14 @@
         </div>
       </div>
       <div class="container footer-bottom">
-        <span>© 2026 pangxu.net · SK·LAB 课程作业</span>
+        <span>© 2026 pangxu.net · TTL·LAB 课程作业</span>
         <span>未经许可，请勿复制、转载或二次部署 · <a href="#top">回到顶部 ↑</a></span>
       </div>
     </footer>
   </div>
 
   <noscript>
-    <div class="noscript">本实验台需要启用 JavaScript 才能进行实时计算、波形绘制与参数调节。</div>
+    <div class="noscript">本实验台需要启用 JavaScript 才能进行逻辑仿真、LED 显示与时序波形绘制。</div>
   </noscript>
 
   <script src="./assets/js/model.js" defer></script>

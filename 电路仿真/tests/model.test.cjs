@@ -1,5 +1,5 @@
 /*
- * SK·LAB 数值模型单元测试
+ * TTL·LAB 逻辑模型单元测试
  * 运行：node tests/model.test.cjs
  */
 'use strict';
@@ -18,106 +18,120 @@ function check(name, fn) {
     process.exitCode = 1;
   }
 }
-function close(actual, expected, tol, label) {
-  const diff = Math.abs(actual - expected);
-  assert.ok(diff <= tol, (label || 'value') + ': expected ' + expected + ', got ' + actual + ' (diff ' + diff + ')');
-}
-function make(K, R, C, A) {
-  R = R || 10000;
-  C = C || 10e-9;
-  A = A === undefined ? 1 : A;
-  const f0 = 1 / (2 * Math.PI * R * C);
-  return { calc: Model.compute(R, C, K, f0, A), f0: f0 };
-}
+const s161 = (q) => ({ q });
+const s194 = (a, b, c, d) => ({ q: [a, b, c, d] });
+const inp161 = (over) => Object.assign({ clr: 1, load: 1, enp: 1, ent: 1, d: 0 }, over || {});
+const inp194 = (over) => Object.assign({ clr: 1, s1: 0, s0: 0, sr: 0, sl: 0, a: 0, b: 0, c: 0, d: 0 }, over || {});
 
-console.log('SK·LAB model tests');
+console.log('TTL·LAB digital model tests');
 
-// 1. 默认参数
-check('default f0 = 1.5915 kHz (R=10k, C=10n)', () => {
-  const { calc, f0 } = make(1.586);
-  close(f0, 1591.5494309189535, 1e-9, 'f0');
-  close(calc.design.q, 1 / (3 - 1.586), 1e-12, 'Q');
-  close(calc.gainDb, 0.9970754704140894, 1e-10, 'gain at f0');
-  close(calc.phaseDeg, -90, 1e-9, 'phase at f0');
-  close(calc.outVpp, 2.2432814710042437, 1e-9, 'output Vpp');
-  close(calc.relativeDb, -3.00898818921761, 1e-9, 'relative dB');
+// -------------------------- 74LS161 -----------------------------------------
+check('161: asynchronous CLR=0 forces 0000 and has priority over load/count', () => {
+  assert.deepStrictEqual(Model.edge161(s161(13), inp161({ clr: 0, load: 0, d: 10 })), { q: 0 });
+  assert.deepStrictEqual(Model.applyAsync161(s161(13), inp161({ clr: 0 })), { q: 0 });
+  assert.deepStrictEqual(Model.applyAsync161(s161(13), inp161({ clr: 1 })), { q: 13 });
 });
 
-// 2. 巴特沃斯：K = 3 - sqrt(2) 时 f-3dB = f0，Q = 1/sqrt(2)
-check('Butterworth K = 3 - sqrt(2): f-3dB = f0, Q = 1/sqrt(2)', () => {
-  const K = 3 - Math.SQRT2;
-  const d = Model.design(10000, 10e-9, K);
-  close(d.q, 1 / Math.SQRT2, 1e-12, 'Q');
-  close(d.f3, d.f0, 1e-9, 'f-3dB');
+check('161: synchronous LOAD copies D3..D0 at the edge, even when ENP/ENT are low', () => {
+  assert.deepStrictEqual(Model.edge161(s161(3), inp161({ load: 0, d: 10, enp: 0, ent: 0 })), { q: 10 });
+  assert.deepStrictEqual(Model.edge161(s161(3), inp161({ load: 0, d: 5 })), { q: 5 });
+  // Without an edge (pure combinational change of D/LOAD) the state must not change.
+  assert.deepStrictEqual(s161(3), { q: 3 });
 });
 
-// 3. K = 1 临界阻尼
-check('K = 1: Q = 0.5 and f-3dB = 0.6436 f0', () => {
-  const d = Model.design(10000, 10e-9, 1);
-  close(d.q, 0.5, 1e-12, 'Q');
-  close(d.f3 / d.f0, Math.sqrt(Math.SQRT2 - 1), 1e-12, 'f-3dB ratio');
-  const r = Model.responseAt(d, d.f0, 1);
-  close(r.gainDb, -6.020599913279624, 1e-9, 'gain at f0');
-  close(r.outVpp, 1, 1e-12, 'output Vpp');
-  assert.strictEqual(d.peaking, false);
+check('161: count increments on rising edge only when ENP=ENT=1 and wraps 15 -> 0', () => {
+  assert.deepStrictEqual(Model.edge161(s161(12), inp161()), { q: 13 });
+  assert.deepStrictEqual(Model.edge161(s161(15), inp161()), { q: 0 });
+  assert.deepStrictEqual(Model.edge161(s161(0), inp161()), { q: 1 });
 });
 
-// 4. K = 2.5 高 Q、谐振峰
-check('K = 2.5: Q = 2, resonance at 1.48876 kHz, peak x5.16398', () => {
-  const { calc, f0 } = make(2.5);
-  close(calc.design.q, 2, 1e-12, 'Q');
-  assert.strictEqual(calc.design.peaking, true);
-  close(calc.design.fr, 1488.7581711534413, 1e-8, 'fr');
-  close(calc.design.peakMag, 5.163977794943222, 1e-9, 'peak mag');
-  close(calc.design.f3, 2362.6701271636502, 1e-8, 'f-3dB');
-  close(calc.gainDb, 13.979400086720377, 1e-9, 'gain at f0');
-  close(calc.outVpp, 10, 1e-9, 'output Vpp at f0');
-  const atPeak = Model.responseAt(calc.design, calc.design.fr, 2);
-  close(atPeak.outPeak, 2 * 5.163977794943222, 1e-9, 'peak output for A=2 Vp');
-  assert.ok(atPeak.outPeak < 15, 'worst-case peak must stay inside the +/-15 V rail');
+check('161: hold when ENP=0 or ENT=0', () => {
+  assert.deepStrictEqual(Model.edge161(s161(7), inp161({ enp: 0 })), { q: 7 });
+  assert.deepStrictEqual(Model.edge161(s161(7), inp161({ ent: 0 })), { q: 7 });
+  assert.deepStrictEqual(Model.edge161(s161(7), inp161({ enp: 0, ent: 0, load: 1, d: 9 })), { q: 7 });
 });
 
-// 5. 幅频、相频的极限行为
-check('low frequency -> gain K, phase 0; high frequency -> phase -180 and -40 dB/dec', () => {
-  const K = 1.586;
-  const d = Model.design(10000, 10e-9, K);
-  const low = Model.responseAt(d, d.f0 * 1e-4, 1);
-  close(low.gainDb, 20 * Math.log10(K), 1e-6, 'low-frequency gain');
-  close(low.phaseDeg, 0, 0.2, 'low-frequency phase');
-  const high1 = Model.responseAt(d, d.f0 * 100, 1);
-  const high2 = Model.responseAt(d, d.f0 * 1000, 1);
-  close(high1.gainDb - high2.gainDb, 40, 0.01, '40 dB per decade');
-  close(high2.phaseDeg, -180, 0.2, 'high-frequency phase');
+check('161: RCO = ENT · Q3Q2Q1Q0 (combinational, ENT-gated)', () => {
+  assert.strictEqual(Model.rco161(s161(15), inp161({ ent: 1 })), 1);
+  assert.strictEqual(Model.rco161(s161(15), inp161({ ent: 0 })), 0);
+  assert.strictEqual(Model.rco161(s161(14), inp161({ ent: 1 })), 0);
+  assert.strictEqual(Model.rco161(s161(0), inp161({ ent: 1, clr: 0 })), 0);
 });
 
-// 6. 输入幅值只线性缩放输出
-check('input amplitude scales output linearly without changing dB or phase', () => {
-  const d = Model.design(10000, 10e-9, 2.5);
-  const a1 = Model.responseAt(d, d.f0 * 0.5, 1);
-  const a2 = Model.responseAt(d, d.f0 * 0.5, 2);
-  close(a2.outVpp, a1.outVpp * 2, 1e-12, 'output scaling');
-  close(a2.gainDb, a1.gainDb, 1e-12, 'gain independence');
-  close(a2.phaseDeg, a1.phaseDeg, 1e-12, 'phase independence');
+check('161: sixteen rising edges traverse 0..15 and return to 0', () => {
+  let st = s161(0);
+  const seq = [];
+  for (let i = 0; i < 16; i++) {
+    st = Model.edge161(st, inp161());
+    seq.push(st.q);
+  }
+  assert.deepStrictEqual(seq, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0]);
 });
 
-// 7. R、C 只缩放 f0，不改变 Q 与曲线形状
-check('doubling R or scaling C shifts f0 but keeps Q and normalized response', () => {
-  const base = Model.design(10000, 10e-9, 1.586);
-  const r2 = Model.design(20000, 10e-9, 1.586);
-  close(r2.f0 * 2, base.f0, 1e-9, 'R doubling halves f0');
-  close(r2.q, base.q, 1e-12, 'Q unchanged with R');
-  const c2 = Model.design(10000, 22e-9, 1.586);
-  close(c2.q, base.q, 1e-12, 'Q unchanged with C');
-  const baseAt05 = Model.responseAt(base, base.f0 * 0.5, 1);
-  const c2At05 = Model.responseAt(c2, c2.f0 * 0.5, 1);
-  close(c2At05.gainDb, baseAt05.gainDb, 1e-9, 'normalized gain unchanged');
-  close(c2At05.phaseDeg, baseAt05.phaseDeg, 1e-9, 'normalized phase unchanged');
+check('161: helpers convert between 0..15 and bit arrays (MSB first)', () => {
+  assert.deepStrictEqual(Model.toBits(10), [1, 0, 1, 0]);
+  assert.strictEqual(Model.fromBits([1, 0, 1, 0]), 10);
+  assert.strictEqual(Model.bitsToString([1, 0, 1, 0]), '1010');
+  for (let v = 0; v < 16; v++) { assert.strictEqual(Model.fromBits(Model.toBits(v)), v); }
 });
 
-// 8. 元件范围边界
-check('range endpoints cover f0 from about 15.9 Hz to 159.2 kHz', () => {
-  close(1 / (2 * Math.PI * 100000 * 100e-9), 15.915494309189535, 1e-9, 'f0 min');
-  close(1 / (2 * Math.PI * 1000 * 1e-9), 159154.94309189535, 1e-6, 'f0 max');
+check('161: functions never mutate the input state', () => {
+  const st = s161(9);
+  Model.edge161(st, inp161({ clr: 0 }));
+  Model.edge161(st, inp161({ load: 0, d: 2 }));
+  Model.applyAsync161(st, inp161({ clr: 0 }));
+  assert.deepStrictEqual(st, { q: 9 });
+});
+
+// -------------------------- 74LS194 -----------------------------------------
+check('194: asynchronous CLR=0 clears QA..QD and overrides mode/inputs', () => {
+  assert.deepStrictEqual(Model.edge194(s194(1, 0, 1, 1), inp194({ clr: 0, s1: 1, s0: 1, a: 1, b: 1, c: 1, d: 1 })), s194(0, 0, 0, 0));
+  assert.deepStrictEqual(Model.applyAsync194(s194(1, 0, 1, 1), inp194({ clr: 0 })), s194(0, 0, 0, 0));
+  assert.deepStrictEqual(Model.applyAsync194(s194(1, 0, 1, 1), inp194({ clr: 1 })), s194(1, 0, 1, 1));
+});
+
+check('194: mode 00 holds state regardless of SR, SL and parallel inputs', () => {
+  assert.deepStrictEqual(Model.edge194(s194(0, 1, 1, 0), inp194({ s1: 0, s0: 0, sr: 1, sl: 1, a: 1, b: 1, c: 1, d: 1 })), s194(0, 1, 1, 0));
+  assert.strictEqual(Model.modeName194(0), '保持');
+});
+
+check('194: mode 01 shifts right: QA <- SR, QB <- QA, QC <- QB, QD <- QC', () => {
+  assert.deepStrictEqual(Model.edge194(s194(1, 0, 1, 1), inp194({ s0: 1, sr: 1 })), s194(1, 1, 0, 1));
+  assert.deepStrictEqual(Model.edge194(s194(1, 0, 1, 1), inp194({ s0: 1, sr: 0 })), s194(0, 1, 0, 1));
+  assert.strictEqual(Model.modeName194(1), '右移');
+});
+
+check('194: mode 10 shifts left: QA <- QB, QB <- QC, QC <- QD, QD <- SL', () => {
+  assert.deepStrictEqual(Model.edge194(s194(1, 0, 1, 1), inp194({ s1: 1, s0: 0, sl: 1 })), s194(0, 1, 1, 1));
+  assert.deepStrictEqual(Model.edge194(s194(1, 0, 1, 1), inp194({ s1: 1, s0: 0, sl: 0 })), s194(0, 1, 1, 0));
+  assert.strictEqual(Model.modeName194(2), '左移');
+});
+
+check('194: mode 11 parallel-loads A..D and ignores serial/previous state', () => {
+  assert.deepStrictEqual(Model.edge194(s194(1, 1, 1, 1), inp194({ s1: 1, s0: 1, a: 1, b: 0, c: 1, d: 0, sr: 0, sl: 0 })), s194(1, 0, 1, 0));
+  assert.strictEqual(Model.modeName194(3), '并行置数');
+});
+
+check('194: four-clock right shift injects SR bits in order and empties old data', () => {
+  let st = s194(1, 0, 1, 0);
+  const ins = inp194({ s0: 1, sr: 1 });
+  const seq = [];
+  for (let i = 0; i < 4; i++) { st = Model.edge194(st, ins); seq.push(Model.bitsToString(st.q)); }
+  assert.deepStrictEqual(seq, ['1101', '1110', '1111', '1111']);
+  // old pattern 1010 shifted right without new ones: 0101, 0010, 0001, 0000
+  st = s194(1, 0, 1, 0);
+  const seq0 = [];
+  const ins0 = inp194({ s0: 1, sr: 0 });
+  for (let i = 0; i < 4; i++) { st = Model.edge194(st, ins0); seq0.push(Model.bitsToString(st.q)); }
+  assert.deepStrictEqual(seq0, ['0101', '0010', '0001', '0000']);
+});
+
+check('194: functions never mutate the input state', () => {
+  const st = s194(1, 0, 1, 0);
+  Model.edge194(st, inp194({ s1: 1, s0: 1, a: 0, b: 1, c: 0, d: 1 }));
+  Model.edge194(st, inp194({ s0: 1, sr: 1 }));
+  Model.applyAsync194(st, inp194({ clr: 0 }));
+  assert.deepStrictEqual(st, s194(1, 0, 1, 0));
 });
 
 console.log(passed + ' checks passed');

@@ -1,214 +1,39 @@
 /*
- * SK·LAB | 二阶 Sallen-Key 有源低通滤波器 —— 交互界面层
+ * TTL·LAB | 74LS161 & 74LS194 交互界面层
  * 原生 JavaScript，无第三方依赖。
  */
 (function () {
   'use strict';
 
-  var Model = window.SKLabModel;
+  var Model = window.TTLLabModel;
   if (!Model) { return; }
 
-  /* ============================================================
-   *  常量与元件序列
-   * ============================================================ */
-  var F_MIN = 1;
-  var F_MAX = 2e6;
-  var LOG_F_MIN = Math.log(F_MIN);
-  var LOG_F_MAX = Math.log(F_MAX);
-  var RF = 10000;
-  var TEST_POINTS = [0.1, 0.25, 0.5, 1, 2, 5, 10];
-  var SVG_NS = 'http://www.w3.org/2000/svg';
-
-  var E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0,
-    3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
-  var E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
-  var R_VALUES = E24.map(function (m) { return m * 1000; })
-    .concat(E24.map(function (m) { return m * 10000; }))
-    .concat([100000]);
-  var C_VALUES = E12.map(function (m) { return m * 1e-9; })
-    .concat(E12.map(function (m) { return m * 10e-9; }))
-    .concat([100e-9]);
-
-  var COLORS = {
-    scopeBgTop: '#071624',
-    scopeBgBottom: '#040c16',
-    panelGrid: 'rgba(158, 190, 220, 0.10)',
-    panelGridStrong: 'rgba(158, 190, 220, 0.19)',
-    axisText: '#8fa8be',
-    axisTextDim: '#5f7991',
-    input: '#6aa9ff',
-    output: '#ffb454',
-    phase: '#5fe0d3',
-    white: '#eef6ff',
-    marker: 'rgba(238, 246, 255, 0.34)',
-    current: '#7cb7ff',
-    hover: '#ffe2b8'
+  var WINDOW = 10;
+  var FREQ_MIN = 0.5;
+  var FREQ_MAX = 10;
+  var CHIP_NAME = { '161': '74LS161', '194': '74LS194' };
+  var SIG_DESC = {
+    clr: { name: 'CLR', text: '异步清零，低有效', activeLabel: '清零', inactiveLabel: '释放', lowActive: true },
+    load: { name: 'LOAD', text: '同步置数，低有效', activeLabel: '置数', inactiveLabel: '释放', lowActive: true },
+    enp: { name: 'ENP', text: '计数使能，高有效', activeLabel: '使能', inactiveLabel: '禁止', lowActive: false },
+    ent: { name: 'ENT', text: '计数使能，高有效', activeLabel: '使能', inactiveLabel: '禁止', lowActive: false }
+  };
+  var BIT_INDEX_161 = { d0: 0, d1: 1, d2: 2, d3: 3 };
+  var BIT_LABEL = { d3: 'D3', d2: 'D2', d1: 'D1', d0: 'D0', a: 'A', b: 'B', c: 'C', d: 'D', sr: 'SR', sl: 'SL' };
+  var SEG_MAP = {
+    '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc',
+    '5': 'afgcd', '6': 'afgecd', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg',
+    'A': 'abcefg', 'B': 'cdefg', 'C': 'adef', 'D': 'bcdeg', 'E': 'adefg', 'F': 'aefg'
   };
 
-  var DEFAULT_STATE = { R: 10000, C: 10e-9, K: 1.586, A: 1, f: null };
-  var state = { R: DEFAULT_STATE.R, C: DEFAULT_STATE.C, K: DEFAULT_STATE.K, A: DEFAULT_STATE.A, f: null };
-  var stateF = null;          // 当前保持的输入频率
-  var current = null;         // 当前模型计算结果
-  var els = {};               // DOM 缓存
+  var state = { activeChip: '161', chips: { '161': null, '194': null } };
+  var els = {};
   var scopeCanvas = null;
   var scopeCtx = null;
-  var bodeCanvas = null;
-  var bodeCtx = null;
-  var running = true;
-  var cursorPos = 0.22;
+  var prefersReduced = false;
   var lastFrameTs = 0;
   var resizeScheduled = false;
-  var bodeHover = null;
-  var bodeGeometryCache = null;
-  var prefersReduced = false;
 
-  /* ============================================================
-   *  通用工具与格式化
-   * ============================================================ */
-  function $(id) { return document.getElementById(id); }
-
-  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
-
-  function sig(v, digits) {
-    if (typeof v !== 'number' || !isFinite(v)) { return '∞'; }
-    if (v === 0) { return '0'; }
-    return String(Number(v.toPrecision(digits || 4)));
-  }
-
-  function fmtFreqParts(hz) {
-    if (!isFinite(hz)) { return { n: '∞', u: 'Hz' }; }
-    if (hz >= 1e6) { return { n: sig(hz / 1e6, 4), u: 'MHz' }; }
-    if (hz >= 1e3) { return { n: sig(hz / 1e3, 4), u: 'kHz' }; }
-    return { n: sig(hz, 4), u: 'Hz' };
-  }
-
-  function fmtFreq(hz) {
-    var p = fmtFreqParts(hz);
-    return p.n + ' ' + p.u;
-  }
-
-  function fmtResistance(ohm) {
-    if (!isFinite(ohm)) { return '∞'; }
-    if (ohm >= 1e6) { return sig(ohm / 1e6, 4) + ' MΩ'; }
-    if (ohm >= 1e3) { return sig(ohm / 1e3, 4) + ' kΩ'; }
-    return sig(ohm, 4) + ' Ω';
-  }
-
-  function fmtCapacitance(farad) {
-    if (farad >= 1e-6) { return sig(farad / 1e-6, 4) + ' µF'; }
-    if (farad >= 1e-9) { return sig(farad / 1e-9, 4) + ' nF'; }
-    return sig(farad / 1e-12, 4) + ' pF';
-  }
-
-  function fmtVolt(v) {
-    var a = Math.abs(v);
-    if (a === 0) { return '0.000 V'; }
-    if (a >= 1) { return fixedSig(v, 4) + ' V'; }
-    if (a >= 1e-3) { return fixedSig(v * 1e3, 4) + ' mV'; }
-    return fixedSig(v * 1e6, 4) + ' µV';
-  }
-
-  function fixedSig(v, digits) {
-    if (!isFinite(v)) { return '∞'; }
-    return v.toPrecision(digits || 4);
-  }
-
-  function fmtDb(v, digits) {
-    var d = typeof digits === 'number' ? digits : 2;
-    var eps = 0.5 * Math.pow(10, -d);
-    if (Math.abs(v) < eps) { return (0).toFixed(d) + ' dB'; }
-    return (v > 0 ? '+' : '−') + Math.abs(v).toFixed(d) + ' dB';
-  }
-
-  function fmtDbNum(v, digits) {
-    var d = typeof digits === 'number' ? digits : 2;
-    var eps = 0.5 * Math.pow(10, -d);
-    if (Math.abs(v) < eps) { return (0).toFixed(d); }
-    return (v > 0 ? '+' : '−') + Math.abs(v).toFixed(d);
-  }
-
-  function fmtPhase(v, digits) {
-    var d = typeof digits === 'number' ? digits : 1;
-    var eps = 0.5 * Math.pow(10, -d);
-    if (Math.abs(v) < eps) { return (0).toFixed(d) + '°'; }
-    return '−' + Math.abs(v).toFixed(d) + '°';
-  }
-
-  function fmtTime(sec) {
-    if (sec >= 1) { return sig(sec, 4) + ' s'; }
-    if (sec >= 1e-3) { return sig(sec * 1e3, 4) + ' ms'; }
-    if (sec >= 1e-6) { return sig(sec * 1e6, 4) + ' µs'; }
-    return sig(sec * 1e9, 4) + ' ns';
-  }
-
-  function fmtTick(v) {
-    if (Math.abs(v) < 1e-12) { return '0'; }
-    var s = v.toFixed(3);
-    if (s.indexOf('.') >= 0) {
-      s = s.replace(/0+$/, '').replace(/\.$/, '');
-    }
-    return s;
-  }
-
-  function fmtPercent(v) { return (v * 100).toFixed(1) + '%'; }
-
-  function setText(id, text) {
-    var el = els[id] || $(id);
-    if (el) { el.textContent = text; }
-  }
-
-  function setHTML(id, html) {
-    var el = els[id] || $(id);
-    if (el) { el.innerHTML = html; }
-  }
-
-  function freqToSlider(f) {
-    return clamp(1000 * (Math.log(f) - LOG_F_MIN) / (LOG_F_MAX - LOG_F_MIN), 0, 1000);
-  }
-
-  function sliderToFreq(v) {
-    return Math.exp(LOG_F_MIN + (v / 1000) * (LOG_F_MAX - LOG_F_MIN));
-  }
-
-  function nearestIndex(values, value) {
-    var best = 0;
-    var bestDiff = Infinity;
-    for (var i = 0; i < values.length; i++) {
-      var diff = Math.abs(values[i] - value);
-      if (diff < bestDiff) { bestDiff = diff; best = i; }
-    }
-    return best;
-  }
-
-  function setFill(input, pct) {
-    if (!input) { return; }
-    input.style.setProperty('--fill', clamp(pct, 0, 100).toFixed(2) + '%');
-  }
-
-  function niceCeil(v) {
-    if (!(v > 0)) { return 1; }
-    var exp = Math.floor(Math.log10(v));
-    var step = Math.pow(10, exp - 1);
-    return Math.ceil(v / step - 1e-9) * step;
-  }
-
-  function regionFor(u) {
-    if (Math.abs(u - 1) < 0.01) {
-      return { key: 'f0', label: '特征频率 f₀', short: 'f₀ 点' };
-    }
-    if (u < Math.SQRT1_2) { return { key: 'pass', label: '通带', short: '通带' }; }
-    if (u <= 2) { return { key: 'transition', label: '过渡带', short: '过渡带' }; }
-    return { key: 'stop', label: '阻带', short: '阻带' };
-  }
-
-  function countValue(id) {
-    var el = els[id] || $(id);
-    return el ? el.textContent : '';
-  }
-
-  /* ============================================================
-   *  域名守卫（公开部署版）
-   * ============================================================ */
   /* DOMAIN_GUARD_START */
   function isAllowedDomain() {
     var host = '';
@@ -222,31 +47,28 @@
     return host === 'pangxu.net' && topOk;
   }
 
-  if (!isAllowedDomain() || window.__SKLAB_DOMAIN_OK__ !== true) {
-    showDomainDenied(window.__SKLAB_DOMAIN_REASON__ || (window.__SKLAB_DOMAIN_OK__ === true ? 'frame' : 'host'));
+  if (!isAllowedDomain() || window.__TTLLAB_DOMAIN_OK__ !== true) {
+    showDomainDenied(window.__TTLLAB_DOMAIN_REASON__ || (window.__TTLLAB_DOMAIN_OK__ === true ? 'frame' : 'host'));
     return;
   }
   /* DOMAIN_GUARD_END */
 
   /* ============================================================
-   *  初始状态
+   *  基础工具
    * ============================================================ */
-  function computeF0(R, C) {
-    return 1 / (2 * Math.PI * R * C);
+  function $(id) { return document.getElementById(id); }
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function hexOf(value) { return (value & 0xF).toString(16).toUpperCase(); }
+  function bitsOfQ161(m) { return Model.toBits(m.q); }
+  function bitsOfD161(m) { return Model.toBits(m.inputs.d); }
+  function setText(el, text) { if (el) { el.textContent = text; } }
+  function setPressed(btn, on) {
+    if (!btn) { return; }
+    btn.classList.toggle('is-active', !!on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+  function forEachNode(list, fn) { Array.prototype.forEach.call(list, fn); }
 
-  function resetState() {
-    state.R = DEFAULT_STATE.R;
-    state.C = DEFAULT_STATE.C;
-    state.K = DEFAULT_STATE.K;
-    state.A = DEFAULT_STATE.A;
-    state.f = computeF0(state.R, state.C);
-    stateF = state.f;
-  }
-
-  /* ============================================================
-   *  拒绝访问界面
-   * ============================================================ */
   function showDomainDenied(reason) {
     var root = document.documentElement;
     root.classList.add('domain-denied');
@@ -260,7 +82,7 @@
         ? '检测到页面被嵌入其他站点运行。为防止内容被复制或盗链，实验台已停止加载。'
         : '当前访问域名不在授权范围内，电路仿真与交互脚本已停止运行。请通过官方域名访问。';
     }
-    try { document.title = '访问受限 · SK·LAB 交互实验台'; } catch (err2) {}
+    try { document.title = '访问受限 · TTL·LAB 数字电路实验台'; } catch (err2) {}
     var app = $('app');
     if (app) { app.setAttribute('hidden', 'hidden'); }
     var gate = $('domainGate');
@@ -270,284 +92,458 @@
   }
 
   /* ============================================================
-   *  缓存 DOM
+   *  模块状态与历史
    * ============================================================ */
-  function cacheDom() {
-    var ids = [
-      'app', 'domainGate', 'gateHost', 'gateDesc', 'gateOfficial',
-      'heroGainDb', 'heroGainSub', 'heroF0', 'heroF3', 'heroQ', 'heroK',
-      'schR1', 'schR2', 'schC1', 'schC2', 'schRf', 'schRg', 'schVin', 'schK', 'schDesc',
-      'ctrlF', 'ctrlA', 'ctrlR', 'ctrlC', 'ctrlK',
-      'valF', 'valA', 'valR', 'valC', 'valK', 'hintK',
-      'btnReset', 'scopeCanvas', 'scopeState', 'scopeTimebase', 'btnRun', 'btnRunLabel',
-      'scopeU', 'scopeVinPp', 'scopeVoutPp', 'scopeGain', 'scopeGainLin', 'scopePhase', 'scopeNote',
-      'phaseMarker', 'scopeScreen',
-      'bodeCanvas', 'bodeU', 'bodeGain', 'bodePhase',
-      'insightRegion', 'insightText', 'insightU', 'insightZeta', 'insightDelta', 'insightResonance',
-      'testTableBody', 'testTableFoot', 'testSummary', 'btnExportCsv',
-      'reportTabs'
-    ];
-    ids.forEach(function (id) { els[id] = $(id); });
-    // 同名 id 但页面可能出现多次的，不要重复缓存；以下为集合型引用
-    els.presetBtns = Array.prototype.slice.call(document.querySelectorAll('[data-preset]'));
-    els.freqJumpBtns = Array.prototype.slice.call(document.querySelectorAll('[data-freq-mode]'));
-    els.tabButtons = Array.prototype.slice.call(document.querySelectorAll('[data-report-tab]'));
-    els.tabPanels = Array.prototype.slice.call(document.querySelectorAll('[data-report-panel]'));
-    els.sliders = [els.ctrlF, els.ctrlA, els.ctrlR, els.ctrlC, els.ctrlK].filter(Boolean);
-  }
-
-  /* ============================================================
-   *  控件同步与读数刷新
-   * ============================================================ */
-  function syncControls() {
-    var f = stateF;
-    if (els.ctrlF) { els.ctrlF.value = String(clamp(freqToSlider(f), 0, 1000)); }
-    if (els.ctrlA) { els.ctrlA.value = String(state.A); }
-    if (els.ctrlR) { els.ctrlR.value = String(nearestIndex(R_VALUES, state.R)); }
-    if (els.ctrlC) { els.ctrlC.value = String(nearestIndex(C_VALUES, state.C)); }
-    if (els.ctrlK) { els.ctrlK.value = String(state.K); }
-
-    setFill(els.ctrlF, (Number(els.ctrlF.value) / 1000) * 100);
-    setFill(els.ctrlA, ((state.A - 0.1) / (2 - 0.1)) * 100);
-    setFill(els.ctrlR, (nearestIndex(R_VALUES, state.R) / (R_VALUES.length - 1)) * 100);
-    setFill(els.ctrlC, (nearestIndex(C_VALUES, state.C) / (C_VALUES.length - 1)) * 100);
-    setFill(els.ctrlK, ((state.K - 1) / (2.5 - 1)) * 100);
-
-    setText('valF', fmtFreq(f));
-    setText('valA', state.A.toFixed(2) + ' Vp');
-    setText('valR', fmtResistance(state.R));
-    setText('valC', fmtCapacitance(state.C));
-    setText('valK', state.K.toFixed(3));
-
-    var rgText = fmtResistance(state.K <= 1.0000001 ? Infinity : RF / (state.K - 1));
-    setText('hintK', 'Q = ' + (1 / (3 - state.K)).toFixed(3) + ' · Rg = ' + rgText);
-
-    if (els.ctrlF) { els.ctrlF.setAttribute('aria-valuetext', fmtFreq(f)); }
-    if (els.ctrlA) { els.ctrlA.setAttribute('aria-valuetext', state.A.toFixed(2) + ' 伏峰值'); }
-    if (els.ctrlR) { els.ctrlR.setAttribute('aria-valuetext', fmtResistance(state.R)); }
-    if (els.ctrlC) { els.ctrlC.setAttribute('aria-valuetext', fmtCapacitance(state.C)); }
-    if (els.ctrlK) { els.ctrlK.setAttribute('aria-valuetext', state.K.toFixed(3) + '，Q 等于 ' + (1 / (3 - state.K)).toFixed(3)); }
-
-    els.presetBtns.forEach(function (btn) {
-      var k = parseFloat(btn.getAttribute('data-preset'));
-      var active = Math.abs(state.K - k) < 0.0006;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-  }
-
-  function setSplit(id, parts) {
-    var el = els[id] || $(id);
-    if (!el) { return; }
-    el.innerHTML = '<span class="num">' + parts.n + '</span><span class="unit">' + parts.u + '</span>';
-  }
-
-  function updateHero() {
-    var d = current.design;
-    var r = current.response;
-    setHTML('heroGainDb', '<span class="num">' + fmtDbNum(r.gainDb, 3) + '</span><span class="unit">dB</span>');
-    setText('heroGainSub', '×' + sig(r.mag, 4) + ' · φ ' + fmtPhase(r.phaseDeg, 1) + ' · f/f₀ ' + r.u.toFixed(3));
-    setSplit('heroF0', fmtFreqParts(d.f0));
-    setSplit('heroF3', fmtFreqParts(d.f3));
-    setHTML('heroQ', '<span class="num">' + d.q.toFixed(3) + '</span>');
-    setHTML('heroK', '<span class="num">' + d.K.toFixed(3) + '</span>');
-  }
-
-  function updateSchematic() {
-    var d = current.design;
-    var r = current.response;
-    var rTxt = fmtResistance(state.R);
-    var cTxt = fmtCapacitance(state.C);
-    var rgTxt = state.K <= 1.0000001 ? '∞ (开路)' : fmtResistance(RF / (state.K - 1));
-    setText('schR1', rTxt);
-    setText('schR2', rTxt);
-    setText('schC1', cTxt);
-    setText('schC2', cTxt);
-    setText('schRf', fmtResistance(RF));
-    setText('schRg', rgTxt);
-    setText('schVin', state.A.toFixed(2) + ' Vp · ' + fmtFreq(stateF));
-    setText('schK', 'K = ' + d.K.toFixed(3));
-    setText('schDesc', 'Sallen-Key 二阶有源低通滤波器原理图。R1 = R2 = ' + rTxt +
-      '，C1 = C2 = ' + cTxt + '，Rf = 10 kΩ，Rg = ' + rgTxt +
-      '，同相放大倍数 K = ' + d.K.toFixed(3) + '；输入 f = ' + fmtFreq(stateF) +
-      '，特征频率 f0 = ' + fmtFreq(d.f0) + '。');
-    if (els.scopeCanvas) {
-      els.scopeCanvas.setAttribute('aria-label', '示波器：输入正弦峰值 ' + state.A.toFixed(2) +
-        ' 伏，输出峰值 ' + r.outPeak.toFixed(3) + ' 伏，相移 ' + fmtPhase(r.phaseDeg, 1) +
-        '，显示两个周期。');
+  function snapshotFor(m) {
+    if (m.id === '161') {
+      return { q: m.q, rco: Model.rco161({ q: m.q }, m.inputs) };
     }
+    return { q: m.q.slice() };
   }
 
-  function updateScopeReadouts() {
-    var d = current.design;
-    var r = current.response;
-    setText('scopeU', 'f / f₀ = ' + r.u.toFixed(3));
-    setText('scopeVinPp', fmtVolt(r.inVpp));
-    setText('scopeVoutPp', fmtVolt(r.outVpp));
-    setText('scopeGain', fmtDb(r.gainDb, 3));
-    setText('scopeGainLin', '×' + sig(r.mag, 4));
-    setText('scopePhase', fmtPhase(r.phaseDeg, 1));
-    setText('scopeTimebase', 'T = ' + fmtTime(1 / stateF) + ' · 窗口 2T = ' + fmtTime(2 / stateF));
-    if (els.phaseMarker) {
-      els.phaseMarker.style.left = clamp(-r.phaseDeg / 180 * 100, 0, 100).toFixed(2) + '%';
-    }
-    var note = '';
-    if (Math.abs(r.u - 1) < 0.01) {
-      note = '特征频率点：输出滞后输入 90°';
-    } else if (r.u < 1) {
-      note = 'f < f₀：输出滞后 ' + fmtPhase(r.phaseDeg, 1).replace('−', '') + '，尚未到 90°';
+  function fillHistory(m) {
+    m.history = [];
+    for (var i = 0; i < WINDOW; i++) { m.history.push(snapshotFor(m)); }
+  }
+
+  function pushHistory(m) {
+    m.history.push(snapshotFor(m));
+    while (m.history.length > WINDOW) { m.history.shift(); }
+  }
+
+  function refreshLastSnapshot(m) {
+    if (!m.history.length) { return; }
+    m.history[m.history.length - 1] = snapshotFor(m);
+  }
+
+  function make161() {
+    var m = {
+      id: '161',
+      q: 0,
+      inputs: { clr: 1, load: 1, enp: 1, ent: 1, d: 0 },
+      clock: { mode: 'auto', running: true, freq: 2, phase: 0 },
+      history: []
+    };
+    fillHistory(m);
+    return m;
+  }
+
+  function make194() {
+    var m = {
+      id: '194',
+      q: [0, 0, 0, 0],
+      inputs: { clr: 1, s1: 0, s0: 0, a: 0, b: 0, c: 0, d: 0, sr: 0, sl: 0 },
+      clock: { mode: 'manual', running: false, freq: 2, phase: 0 },
+      history: []
+    };
+    fillHistory(m);
+    return m;
+  }
+
+  function resetChip(chip) {
+    state.chips[chip] = chip === '161' ? make161() : make194();
+  }
+
+  function triggerEdge(m) {
+    if (m.id === '161') {
+      m.q = Model.edge161({ q: m.q }, m.inputs).q;
     } else {
-      note = 'f > f₀：相位继续滞后，趋近 −180°';
+      m.q = Model.edge194({ q: m.q }, m.inputs).q;
     }
-    setText('scopeNote', note);
-    if (els.phaseMarker) { els.phaseMarker.setAttribute('aria-hidden', 'true'); }
+    pushHistory(m);
   }
 
-  function updateBodeReadouts() {
-    var r = current.response;
-    setText('bodeU', r.u.toFixed(3));
-    setText('bodeGain', fmtDb(r.gainDb, 3));
-    setText('bodePhase', fmtPhase(r.phaseDeg, 1));
-    if (els.bodeCanvas) {
-      els.bodeCanvas.setAttribute('aria-label', '幅频与相频特性曲线，对数频率范围 1 Hz 到 2 MHz；当前频率 ' +
-        fmtFreq(stateF) + '，增益 ' + fmtDb(r.gainDb, 2) + '，相移 ' + fmtPhase(r.phaseDeg, 1) + '。');
-    }
-  }
-
-  function regionClass(key) { return 'region region-' + key; }
-
-  function updateInsight() {
-    var d = current.design;
-    var r = current.response;
-    var region = regionFor(r.u);
-    var k = region.key;
-    setText('insightRegion', region.label);
-    els.insightRegion.className = 'region-badge ' + regionClass(k).replace('region ', 'region-');
-    setText('insightU', r.u.toFixed(3));
-    setText('insightZeta', d.damping.toFixed(3));
-    setText('insightDelta', fmtDb(r.relativeDb, 2));
-
-    var magPlain = sig(r.mag, 4) + ' 倍（' + fmtDb(r.gainDb, 2) + '）';
-    var relAbs = Math.abs(r.relativeDb).toFixed(2);
-    var relWord = r.relativeDb >= 0 ? '高' : '低';
-    var text = '';
-    if (k === 'f0') {
-      text = '当前频率落在特征频率附近，u = ' + r.u.toFixed(3) + '。输出相移约 ' +
-        fmtPhase(r.phaseDeg, 1) + '；幅值 |H| = K/(3−K) = KQ = ' + sig(r.mag, 4) +
-        '（' + fmtDb(r.gainDb, 2) + '）' +
-        '，较通带增益' + relWord + ' ' + relAbs + ' dB。' +
-        (Math.abs(state.K - 1.586) < 0.01
-          ? 'K ≈ 1.586 时 Q ≈ 0.707、f₋₃dB ≈ f₀，这就是巴特沃斯最大平坦响应。'
-          : (d.q > 1.05
-            ? 'K 越接近 3，Q 越大，f₀ 附近的振幅隆起越明显。'
-            : '当前 Q 较小，转折更平缓，没有谐振隆起。'));
-    } else if (k === 'pass') {
-      text = '当前位于通带，u = ' + r.u.toFixed(3) + '。频率低于 f₀ 时容抗较大，' +
-        '输出约为输入的 K 倍（' + fmtDb(d.passbandDb, 2) + '），当前为 ' + magPlain +
-        '，相移 ' + fmtPhase(r.phaseDeg, 1) + '。' +
-        (d.q > 1.05
-          ? 'Q 较大，靠近 f₀ 的频段已经提前出现隆起。'
-          : 'Q 不大于 1，通带内没有明显的谐振隆起。');
-    } else if (k === 'transition') {
-      text = '当前位于过渡带，u = ' + r.u.toFixed(3) + '。幅值已从通带水平变化为输入的 ' + magPlain +
-        '，相移 ' + fmtPhase(r.phaseDeg, 1) + '。' +
-        (d.q < 0.69
-          ? 'Q < 0.707，转折平缓，没有谐振峰。'
-          : d.q < 1.05
-            ? 'Q 接近 0.7–1.0，转折平滑，适合最大平坦或临界阻尼设计。'
-            : 'Q 较大，f₀ 附近出现明显谐振隆起，过渡带也更陡。');
-    } else {
-      text = '当前进入阻带，u = ' + r.u.toFixed(3) + '。二阶系统以约 −40 dB/十倍频滚降；' +
-        '输出幅度已降到输入的 ' + magPlain + '，相移 ' + fmtPhase(r.phaseDeg, 1) +
-        '，继续升高频率时相位趋近 −180°。';
-    }
-    setText('insightText', text);
-
-    var resEl = els.insightResonance;
-    if (resEl) {
-      if (d.peaking) {
-        resEl.className = 'resonance-note is-peaking';
-        resEl.innerHTML = '<span class="note-dot"></span>存在谐振峰：fr = ' + fmtFreq(d.fr) +
-          '，峰值增益 ×' + sig(d.peakMag, 4) + '（' + fmtDb(20 * Math.log10(d.peakMag), 2) + '）。';
+  /** 输入改变后立即处理异步清零，并刷新组合输出 RCO。 */
+  function applyAsyncEffects(m) {
+    if (m.id === '161') {
+      if (!m.inputs.clr && m.q !== 0) {
+        m.q = 0;
+        pushHistory(m);
       } else {
-        resEl.className = 'resonance-note';
-        resEl.innerHTML = '<span class="note-dot"></span>当前 K 下无明显谐振峰，幅频曲线单调下降。';
+        refreshLastSnapshot(m);
+      }
+    } else if (!m.inputs.clr) {
+      var nonzero = m.q[0] || m.q[1] || m.q[2] || m.q[3];
+      if (nonzero) {
+        m.q = [0, 0, 0, 0];
+        pushHistory(m);
       }
     }
   }
 
-  function updateTestTable() {
-    var d = current.design;
-    var rows = TEST_POINTS.map(function (m) {
-      var f = d.f0 * m;
-      var r = Model.responseAt(d, f, state.A);
-      var region = regionFor(r.u);
-      var active = Math.abs(stateF - f) / f < 0.0015;
-      return '<tr class="test-row' + (active ? ' is-active' : '') + '" data-freq="' + f + '" tabindex="0" role="button" aria-label="载入 ' +
-        fmtFreq(f) + '，增益 ' + fmtDb(r.gainDb, 2) + '">' +
-        '<td class="mono">' + m.toFixed(2) + '×</td>' +
-        '<td class="mono">' + fmtFreq(f) + '</td>' +
-        '<td class="mono">' + fmtDb(r.gainDb, 2) + '</td>' +
-        '<td class="mono">' + fmtDb(r.relativeDb, 2) + '</td>' +
-        '<td class="mono">' + fmtPhase(r.phaseDeg, 1) + '</td>' +
-        '<td class="mono">' + fmtVolt(r.outVpp) + '</td>' +
-        '<td><span class="' + regionClass(region.key) + '">' + region.short + '</span></td>' +
-        '</tr>';
-    }).join('');
-    if (els.testTableBody) { els.testTableBody.innerHTML = rows; }
-    setText('testTableFoot', '输入幅值 A = ' + state.A.toFixed(2) + ' Vp（恒定）· 点击任意行载入该频率 · 数值由同一传递函数实时计算');
-    updateTestSummary();
+  function modeOf194(inputs) { return Model.mode194(inputs); }
+
+  /* ============================================================
+   *  下一动作说明
+   * ============================================================ */
+  function nextAction161(m) {
+    if (!m.inputs.clr) {
+      return 'CLR=0：输出已立即清零（异步），不等待时钟。';
+    }
+    if (!m.inputs.load) {
+      return '下一上升沿：并行置数，Q ← D3…D0 = ' + Model.bitsToString(bitsOfD161(m)) + '（0x' + hexOf(m.inputs.d) + '）。';
+    }
+    if (m.inputs.enp && m.inputs.ent) {
+      var next = (m.q + 1) & 0xF;
+      return '下一上升沿：加 1 计数，Q 将由 ' + Model.bitsToString(bitsOfQ161(m)) + ' 变为 ' + Model.bitsToString(Model.toBits(next)) + '。';
+    }
+    var missing = !m.inputs.enp && !m.inputs.ent ? 'ENP 与 ENT' : (!m.inputs.enp ? 'ENP' : 'ENT');
+    return '使能无效（' + missing + '=0）：下一上升沿保持 Q = ' + Model.bitsToString(bitsOfQ161(m)) + '。';
   }
 
-  function updateTestSummary() {
-    var d = current.design;
-    var r01 = Model.responseAt(d, d.f0 * 0.1, state.A);
-    var r1 = Model.responseAt(d, d.f0, state.A);
-    var r10 = Model.responseAt(d, d.f0 * 10, state.A);
-    var html = '<p class="summary-params">R = ' + fmtResistance(state.R) + ' · C = ' + fmtCapacitance(state.C) +
-      ' · K = ' + state.K.toFixed(3) + ' → f₀ = ' + fmtFreq(d.f0) + ' · Q = ' + d.q.toFixed(3) +
-      ' · f₋₃dB = ' + fmtFreq(d.f3) + '</p>' +
-      '<ul class="summary-list">' +
-      '<li><span>0.1 f₀</span><strong>' + fmtDb(r01.gainDb, 2) + '</strong><em>较通带 ' + fmtDb(r01.relativeDb, 2) + '</em></li>' +
-      '<li><span>f₀</span><strong>' + fmtDb(r1.gainDb, 2) + '</strong><em>' + fmtPhase(r1.phaseDeg, 1) + ' · 较通带 ' + fmtDb(r1.relativeDb, 2) + '</em></li>' +
-      '<li><span>10 f₀</span><strong>' + fmtDb(r10.gainDb, 2) + '</strong><em>' + fmtPhase(r10.phaseDeg, 1) + '</em></li>' +
-      '</ul>';
-    if (els.testSummary) { els.testSummary.innerHTML = html; }
+  function nextAction194(m) {
+    if (!m.inputs.clr) {
+      return 'CLR=0：QA…QD 已立即清零（异步），不等待时钟。';
+    }
+    var mode = modeOf194(m.inputs);
+    if (mode === 0) {
+      return '模式 00（保持）：时钟沿不改变 QA…QD。';
+    }
+    if (mode === 1) {
+      return '下一上升沿右移：QA ← SR = ' + (m.inputs.sr ? '1' : '0') + '，QB ← QA，QC ← QB，QD ← QC。';
+    }
+    if (mode === 2) {
+      return '下一上升沿左移：QD ← SL = ' + (m.inputs.sl ? '1' : '0') + '，QC ← QD，QB ← QC，QA ← QB。';
+    }
+    return '下一上升沿并行置数：QA…QD ← A B C D = ' +
+      (m.inputs.a ? '1' : '0') + (m.inputs.b ? '1' : '0') + (m.inputs.c ? '1' : '0') + (m.inputs.d ? '1' : '0') + '。';
+  }
+
+  function clockText(m) {
+    if (m.clock.mode === 'auto') {
+      return m.clock.running ? '自动 · ' + m.clock.freq.toFixed(1) + ' Hz' : '自动 · 已暂停';
+    }
+    return '手动单步';
   }
 
   /* ============================================================
-   *  主刷新入口
+   *  控件同步
    * ============================================================ */
-  function updateAll() {
-    stateF = stateF === null ? computeF0(state.R, state.C) : clamp(stateF, F_MIN, F_MAX);
-    state.f = stateF;
-    var design = Model.design(state.R, state.C, state.K);
-    var response = Model.responseAt(design, state.f, state.A);
-    current = { design: design, response: response, R: state.R, C: state.C, K: state.K, A: state.A, f: state.f };
-    syncControls();
-    updateHero();
-    updateSchematic();
-    updateScopeReadouts();
-    updateBodeReadouts();
-    updateInsight();
-    updateTestTable();
-    drawScope();
-    drawBode();
+  function updateSignalButton(btn, key, value) {
+    var meta = SIG_DESC[key];
+    if (!btn || !meta) { return; }
+    var level = value ? 1 : 0;
+    var asserted = meta.lowActive ? !value : !!value;
+    var label = asserted ? meta.activeLabel : meta.inactiveLabel;
+    var levelEl = btn.querySelector('[data-bind="level"]');
+    var stateEl = btn.querySelector('[data-bind="state"]');
+    if (levelEl) { levelEl.textContent = String(level); }
+    if (stateEl) { stateEl.textContent = label; }
+    btn.classList.toggle('is-asserted', asserted);
+    btn.setAttribute('aria-pressed', asserted ? 'true' : 'false');
+    btn.setAttribute('aria-label', meta.name + '，' + meta.text + '，当前电平 ' + level + '，' + label);
   }
 
-  function setFrequency(f) {
-    stateF = clamp(f, F_MIN, F_MAX);
-    updateAll();
+  function updateBitButton(btn, key, value) {
+    if (!btn) { return; }
+    var level = value ? 1 : 0;
+    var strong = btn.querySelector('strong');
+    if (strong) { strong.textContent = String(level); }
+    btn.classList.toggle('is-high', !!level);
+    btn.setAttribute('aria-pressed', level ? 'true' : 'false');
+    btn.setAttribute('aria-label', (BIT_LABEL[key] || key) + '，当前 ' + level);
   }
 
-  function setGain(k) {
-    state.K = k;
-    updateAll();
+  function syncClockUi(panel, m) {
+    var chip = m.id;
+    var modeButtons = panel.querySelectorAll('[data-clock-mode]');
+    forEachNode(modeButtons, function (btn) {
+      var on = btn.getAttribute('data-clock-mode') === m.clock.mode;
+      setPressed(btn, on);
+    });
+    var autoBox = panel.querySelector('[data-auto-only]');
+    if (autoBox) { autoBox.hidden = m.clock.mode !== 'auto'; }
+    var slider = panel.querySelector('[data-clock-freq]');
+    if (slider) {
+      slider.value = String(m.clock.freq);
+      var pct = (m.clock.freq - FREQ_MIN) / (FREQ_MAX - FREQ_MIN) * 100;
+      slider.style.setProperty('--fill', pct.toFixed(2) + '%');
+      slider.setAttribute('aria-valuetext', m.clock.freq.toFixed(1) + ' 赫兹');
+    }
+    var freqOut = panel.querySelector('[data-bind="freq"]');
+    if (freqOut) { freqOut.textContent = m.clock.freq.toFixed(1) + ' Hz'; }
+    var runLabel = panel.querySelector('[data-bind="runLabel"]');
+    if (runLabel) { runLabel.textContent = m.clock.running ? '暂停时钟' : '继续时钟'; }
+    var runBtn = panel.querySelector('[data-action="run"]');
+    if (runBtn) { runBtn.setAttribute('aria-label', (m.clock.running ? '暂停 ' : '继续 ') + CHIP_NAME[chip] + ' 自动时钟'); }
+    var hint = panel.querySelector('[data-bind="clockHint"]');
+    if (hint) {
+      var period = 1 / m.clock.freq;
+      if (m.clock.mode === 'manual') {
+        hint.textContent = '手动模式：点击“单步时钟”产生一个上升沿。';
+      } else if (m.clock.running) {
+        hint.textContent = '自动时钟运行中：每 ' + period.toFixed(2) + ' s 产生一个上升沿。';
+      } else {
+        hint.textContent = '自动时钟已暂停：点击“继续时钟”恢复，或用“单步时钟”逐拍观察。';
+      }
+    }
+  }
+
+  function updateSvgBit(panel, key, value) {
+    var g = panel.querySelector('[data-sch-bit="' + key + '"]');
+    if (!g) { return; }
+    var level = value ? 1 : 0;
+    g.classList.toggle('is-high', !!level);
+    var valEl = g.querySelector('[data-sch-val]');
+    if (valEl) { valEl.textContent = String(level); }
+  }
+
+  function updateSvgSignal(panel, key, value) {
+    var g = panel.querySelector('[data-sch-signal="' + key + '"]');
+    var meta = SIG_DESC[key];
+    if (!g || !meta) { return; }
+    var asserted = meta.lowActive ? !value : !!value;
+    g.classList.toggle('is-asserted', asserted);
+    var valEl = g.querySelector('[data-sch-val]');
+    if (valEl) { valEl.textContent = value ? '1' : '0'; }
+  }
+
+  function updateSvgLed(panel, key, value) {
+    var led = panel.querySelector('[data-sch-led="' + key + '"]');
+    if (led) { led.classList.toggle('is-high', !!value); }
+  }
+
+  function renderPanel161(panel, m) {
+    syncClockUi(panel, m);
+
+    forEachNode(panel.querySelectorAll('[data-signal]'), function (btn) {
+      var key = btn.getAttribute('data-signal');
+      var value = m.inputs[key];
+      updateSignalButton(btn, key, value);
+      updateSvgSignal(panel, key, value);
+    });
+
+    forEachNode(panel.querySelectorAll('[data-bit]'), function (btn) {
+      var key = btn.getAttribute('data-bit');
+      var value = (m.inputs.d >> BIT_INDEX_161[key]) & 1;
+      updateBitButton(btn, key, value);
+      updateSvgBit(panel, key, value);
+    });
+
+    var clockVal = panel.querySelector('[data-sch-clock-val]');
+    if (clockVal) { clockVal.textContent = m.clock.mode === 'auto' ? '自动' : '手动'; }
+
+    var qBits = bitsOfQ161(m);
+    updateSvgLed(panel, 'q3', qBits[0]);
+    updateSvgLed(panel, 'q2', qBits[1]);
+    updateSvgLed(panel, 'q1', qBits[2]);
+    updateSvgLed(panel, 'q0', qBits[3]);
+    var rco = Model.rco161({ q: m.q }, m.inputs);
+    updateSvgLed(panel, 'rco', rco);
+
+    var desc = panel.querySelector('#sch161Desc');
+    if (desc) {
+      desc.textContent = '74LS161 功能测试电路。当前 CLR=' + m.inputs.clr +
+        '，LOAD=' + m.inputs.load + '，ENP=' + m.inputs.enp + '，ENT=' + m.inputs.ent +
+        '，D3..D0=' + Model.bitsToString(bitsOfD161(m)) +
+        '，Q3..Q0=' + Model.bitsToString(qBits) + '，RCO=' + rco + '。';
+    }
+  }
+
+  function renderPanel194(panel, m) {
+    syncClockUi(panel, m);
+
+    var clrBtn = panel.querySelector('[data-signal="clr"]');
+    if (clrBtn) {
+      updateSignalButton(clrBtn, 'clr', m.inputs.clr);
+      updateSvgSignal(panel, 'clr', m.inputs.clr);
+    }
+
+    var mode = modeOf194(m.inputs);
+    forEachNode(panel.querySelectorAll('[data-mode]'), function (btn) {
+      var on = parseInt(btn.getAttribute('data-mode'), 10) === mode;
+      setPressed(btn, on);
+    });
+
+    ['a', 'b', 'c', 'd', 'sr', 'sl'].forEach(function (key) {
+      var btn = panel.querySelector('[data-bit="' + key + '"]');
+      if (btn) { updateBitButton(btn, key, m.inputs[key]); }
+      updateSvgBit(panel, key, m.inputs[key]);
+    });
+
+    var clockVal = panel.querySelector('[data-sch-clock-val]');
+    if (clockVal) { clockVal.textContent = m.clock.mode === 'auto' ? '自动' : '手动'; }
+
+    var modeCode = panel.querySelector('[data-sch-mode-code]');
+    var modeName = panel.querySelector('[data-sch-mode-name]');
+    if (modeCode) { modeCode.textContent = String(m.inputs.s1) + String(m.inputs.s0); }
+    if (modeName) { modeName.textContent = Model.modeName194(mode); }
+
+    updateSvgLed(panel, 'qa', m.q[0]);
+    updateSvgLed(panel, 'qb', m.q[1]);
+    updateSvgLed(panel, 'qc', m.q[2]);
+    updateSvgLed(panel, 'qd', m.q[3]);
+
+    var desc = panel.querySelector('#sch194Desc');
+    if (desc) {
+      desc.textContent = '74LS194 功能测试电路。当前 CLR=' + m.inputs.clr +
+        '，S1 S0=' + String(m.inputs.s1) + String(m.inputs.s0) + '（' + Model.modeName194(mode) + '）' +
+        '，QA..QD=' + Model.bitsToString(m.q) + '。';
+    }
   }
 
   /* ============================================================
-   *  示波器绘制
+   *  首屏与观测台
    * ============================================================ */
+  function renderHero() {
+    var chip = state.activeChip;
+    var m = state.chips[chip];
+    var chipName = CHIP_NAME[chip];
+
+    setText(els.heroChipTag, chipName);
+    setText(els.heroClock, clockText(m));
+
+    if (chip === '161') {
+      var bits = bitsOfQ161(m);
+      var rco = Model.rco161({ q: m.q }, m.inputs);
+      els.heroValueLabel.textContent = 'Q3…Q0 输出';
+      els.heroValue.textContent = Model.bitsToString(bits);
+      els.heroValueSub.textContent = 'DEC ' + m.q + ' · HEX 0x' + hexOf(m.q);
+      els.heroAuxLabel.textContent = 'RCO 进位';
+      els.heroAuxValue.textContent = String(rco);
+      els.heroAuxValue.classList.remove('is-text');
+      els.heroNext.textContent = nextAction161(m);
+    } else {
+      var mode = modeOf194(m.inputs);
+      els.heroValueLabel.textContent = 'QA QB QC QD 输出';
+      els.heroValue.textContent = Model.bitsToString(m.q);
+      els.heroValueSub.textContent = 'HEX 0x' + hexOf(Model.fromBits(m.q)) + ' · S1 S0 = ' + String(m.inputs.s1) + String(m.inputs.s0);
+      els.heroAuxLabel.textContent = '工作模式';
+      els.heroAuxValue.textContent = Model.modeName194(mode);
+      els.heroAuxValue.classList.add('is-text');
+      els.heroNext.textContent = nextAction194(m);
+    }
+  }
+
+  function renderObservation() {
+    var chip = state.activeChip;
+    var m = state.chips[chip];
+    var chipName = CHIP_NAME[chip];
+    var bits = chip === '161' ? bitsOfQ161(m) : m.q;
+    var labels = chip === '161' ? ['Q3', 'Q2', 'Q1', 'Q0'] : ['QA', 'QB', 'QC', 'QD'];
+
+    setText(els.obsChipBadge, chipName);
+
+    forEachNode(document.querySelectorAll('[data-obs-bit]'), function (el) {
+      var idx = parseInt(el.getAttribute('data-obs-bit'), 10);
+      var strong = el.querySelector('strong');
+      var small = el.querySelector('small');
+      if (strong) { strong.textContent = String(bits[idx]); }
+      if (small) { small.textContent = labels[idx]; }
+      el.classList.toggle('is-high', !!bits[idx]);
+    });
+
+    els.obsExtra161.hidden = chip !== '161';
+    els.obsExtra194.hidden = chip !== '194';
+
+    if (chip === '161') {
+      var rco = Model.rco161({ q: m.q }, m.inputs);
+      setText(els.obsValueBig, '0x' + hexOf(m.q));
+      setText(els.obsValueSub, 'DEC ' + m.q);
+      setText(els.obsAuxLabel, 'RCO 进位');
+      setText(els.obsAuxValue, String(rco));
+      els.obsAuxValue.classList.remove('is-text');
+      els.obsAuxLamp.hidden = false;
+      els.obsAuxLamp.classList.toggle('is-on', !!rco);
+      els.obsNextText.textContent = nextAction161(m);
+      setText(els.scopeSub, 'CLK · Q0–Q3 · RCO');
+      updateSevenSeg(hexOf(m.q));
+    } else {
+      var mode = modeOf194(m.inputs);
+      var nextQ = Model.edge194({ q: m.q }, m.inputs).q;
+      setText(els.obsValueBig, '0x' + hexOf(Model.fromBits(m.q)));
+      setText(els.obsValueSub, 'BIN ' + Model.bitsToString(m.q));
+      setText(els.obsAuxLabel, '下一状态');
+      setText(els.obsAuxValue, Model.bitsToString(nextQ));
+      els.obsAuxValue.classList.remove('is-text');
+      els.obsAuxLamp.hidden = true;
+      setText(els.obsModeLabel, Model.modeName194(mode));
+      setText(els.obsModeCode, 'S1 S0 = ' + String(m.inputs.s1) + String(m.inputs.s0));
+      els.obsNextText.textContent = nextAction194(m);
+      setText(els.scopeSub, 'CLK · QA–QD');
+    }
+
+    setText(els.scopeMode, clockText(m));
+    if (els.scopeCanvas) {
+      els.scopeCanvas.setAttribute('aria-label', chipName + ' 的时序波形：CLK 与 ' +
+        (chip === '161' ? 'Q0 到 Q3 及 RCO' : 'QA 到 QD') + '，最近 10 个时钟周期。当前状态 ' + Model.bitsToString(bits) + '。');
+    }
+  }
+
+  function updateSevenSeg(hexChar) {
+    var on = SEG_MAP[hexChar] || '';
+    forEachNode(document.querySelectorAll('.seg-group line[data-seg]'), function (line) {
+      var seg = line.getAttribute('data-seg');
+      line.classList.toggle('is-on', on.indexOf(seg) >= 0);
+    });
+  }
+
+  /* ============================================================
+   *  功能表、状态条与测试状态
+   * ============================================================ */
+  function buildStateStrip() {
+    var strip = $('stateStrip161');
+    if (!strip) { return; }
+    var html = '';
+    for (var i = 0; i < 16; i++) {
+      html += '<span class="state-cell" data-state="' + i + '">' + hexOf(i) + '</span>';
+    }
+    strip.innerHTML = html;
+  }
+
+  function activeFn161(inputs) {
+    if (!inputs.clr) { return 'clear'; }
+    if (!inputs.load) { return 'load'; }
+    if (inputs.enp && inputs.ent) { return 'count'; }
+    if (!inputs.enp) { return 'hold-enp'; }
+    return 'hold-ent';
+  }
+
+  function activeFn194(inputs) {
+    if (!inputs.clr) { return 'clear'; }
+    return ['hold', 'right', 'left', 'load'][modeOf194(inputs)];
+  }
+
+  function renderFunctionTables() {
+    var m161 = state.chips['161'];
+    var m194 = state.chips['194'];
+
+    var fn161 = activeFn161(m161.inputs);
+    forEachNode(document.querySelectorAll('[data-fn161]'), function (row) {
+      row.classList.toggle('is-active', row.getAttribute('data-fn161') === fn161);
+    });
+
+    var fn194 = activeFn194(m194.inputs);
+    forEachNode(document.querySelectorAll('[data-fn194]'), function (row) {
+      row.classList.toggle('is-active', row.getAttribute('data-fn194') === fn194);
+    });
+
+    forEachNode(document.querySelectorAll('#stateStrip161 .state-cell'), function (cell) {
+      var value = parseInt(cell.getAttribute('data-state'), 10);
+      cell.classList.toggle('is-current', value === m161.q);
+    });
+
+    setText(els.stateStrip161Now, '当前：0x' + hexOf(m161.q));
+    setText(els.stateStrip161Note, '当前 Q = 0x' + hexOf(m161.q) + '（' + Model.bitsToString(bitsOfQ161(m161)) +
+      '），下一状态 0x' + hexOf((m161.q + 1) & 0xF) + '（' + Model.bitsToString(Model.toBits((m161.q + 1) & 0xF)) + '）。');
+
+    if (els.fn194Status) {
+      var mode = modeOf194(m194.inputs);
+      var strong = els.fn194Status.querySelector('strong');
+      var small = els.fn194Status.querySelector('small');
+      if (strong) { strong.textContent = Model.modeName194(mode); }
+      if (small) { small.textContent = 'S1 S0 = ' + String(m194.inputs.s1) + String(m194.inputs.s0) + ' · QA…QD = ' + Model.bitsToString(m194.q); }
+    }
+  }
+
+  /* ============================================================
+   *  时序波形（Canvas 2D）
+   * ============================================================ */
+  function setupScope() {
+    scopeCanvas = $('scopeCanvas');
+    scopeCtx = scopeCanvas ? scopeCanvas.getContext('2d') : null;
+  }
+
   function fitCanvas(canvas, ctx) {
     if (!canvas || !ctx) { return null; }
     var rect = canvas.getBoundingClientRect();
@@ -564,574 +560,421 @@
     return { w: w, h: h, dpr: dpr };
   }
 
-  function roundedRect(ctx, x, y, w, h, r) {
-    var rr = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rr);
-    ctx.arcTo(x + w, y + h, x, y + h, rr);
-    ctx.arcTo(x, y + h, x, y, rr);
-    ctx.arcTo(x, y, x + w, y, rr);
-    ctx.closePath();
+  function scopeRows(chip) {
+    if (chip === '161') {
+      return [
+        { kind: 'clk', label: 'CLK', color: '#ffb454' },
+        { kind: 'qbit', bit: 0, label: 'Q0', color: '#5fe0c3' },
+        { kind: 'qbit', bit: 1, label: 'Q1', color: '#5fe0c3' },
+        { kind: 'qbit', bit: 2, label: 'Q2', color: '#5fe0c3' },
+        { kind: 'qbit', bit: 3, label: 'Q3', color: '#5fe0c3' },
+        { kind: 'rco', label: 'RCO', color: '#ff9f6b' }
+      ];
+    }
+    return [
+      { kind: 'clk', label: 'CLK', color: '#ffb454' },
+      { kind: 'qbit', index: 0, label: 'QA', color: '#5fe0c3' },
+      { kind: 'qbit', index: 1, label: 'QB', color: '#6aa9ff' },
+      { kind: 'qbit', index: 2, label: 'QC', color: '#b8e986' },
+      { kind: 'qbit', index: 3, label: 'QD', color: '#ffd166' }
+    ];
+  }
+
+  function scopeValue(row, snap, chip) {
+    if (chip === '161') {
+      if (row.kind === 'qbit') { return (snap.q >> row.bit) & 1; }
+      if (row.kind === 'rco') { return snap.rco ? 1 : 0; }
+    } else {
+      return snap.q[row.index] ? 1 : 0;
+    }
+    return 0;
   }
 
   function drawScope() {
-    if (!scopeCanvas || !scopeCtx || !current) { return; }
+    if (!scopeCanvas || !scopeCtx) { return; }
+    var chip = state.activeChip;
+    var m = state.chips[chip];
+    if (!m) { return; }
     var fit = fitCanvas(scopeCanvas, scopeCtx);
     if (!fit) { return; }
-    var w = fit.w, h = fit.h, ctx = scopeCtx;
-    ctx.clearRect(0, 0, w, h);
+    var w = fit.w;
+    var h = fit.h;
+    var ctx = scopeCtx;
 
+    ctx.clearRect(0, 0, w, h);
     var bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, COLORS.scopeBgTop);
-    bg.addColorStop(1, COLORS.scopeBgBottom);
+    bg.addColorStop(0, '#071624');
+    bg.addColorStop(1, '#040c16');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    var padL = w < 520 ? 42 : 54;
-    var padR = 16;
-    var padT = 16;
-    var padB = 28;
+    var padL = w < 560 ? 46 : 58;
+    var padR = 14;
+    var padT = 14;
+    var padB = 27;
     var plotW = w - padL - padR;
     var plotH = h - padT - padB;
     if (plotW < 40 || plotH < 40) { return; }
 
-    var A = state.A;
-    var phase = current.response.phase;
-    var outPeak = current.response.outPeak;
-    var yMax = niceCeil(Math.max(A, outPeak, 0.001) * 1.14);
-    var zeroY = padT + plotH / 2;
-    var halfH = plotH / 2;
+    var cellW = plotW / WINDOW;
+    var rows = scopeRows(chip);
+    var rowH = plotH / rows.length;
 
-    function yMap(v) { return zeroY - (v / yMax) * halfH; }
+    // 最新周期高亮
+    ctx.fillStyle = 'rgba(255, 180, 84, 0.045)';
+    ctx.fillRect(padL + plotW - cellW, padT, cellW, plotH);
 
-    // 背景网格：纵向 8 等分，横向 4 等分 + 零线
-    ctx.lineWidth = 1;
+    // 网格
     var i;
-    for (i = 0; i <= 8; i++) {
-      var gx = Math.round(padL + (plotW * i / 8)) + 0.5;
-      ctx.strokeStyle = (i % 4 === 0) ? COLORS.panelGridStrong : COLORS.panelGrid;
+    for (i = 0; i <= WINDOW; i++) {
+      var gx = Math.round(padL + i * cellW) + 0.5;
+      ctx.strokeStyle = 'rgba(158, 190, 220, 0.07)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(gx, padT);
       ctx.lineTo(gx, padT + plotH);
       ctx.stroke();
     }
-    for (i = 0; i <= 4; i++) {
-      var gy = Math.round(padT + (plotH * i / 4)) + 0.5;
-      ctx.strokeStyle = (i === 2) ? 'rgba(170, 200, 228, 0.26)' : (i % 2 === 0 ? COLORS.panelGridStrong : COLORS.panelGrid);
+    for (i = 0; i <= rows.length; i++) {
+      var gy = Math.round(padT + i * rowH) + 0.5;
+      ctx.strokeStyle = 'rgba(158, 190, 220, 0.06)';
       ctx.beginPath();
       ctx.moveTo(padL, gy);
       ctx.lineTo(padL + plotW, gy);
       ctx.stroke();
     }
 
-    // 坐标刻度
-    ctx.font = '10px "DejaVu Sans Mono", "Consolas", monospace';
-    ctx.fillStyle = COLORS.axisTextDim;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(fmtTick(yMax) + ' V', padL - 8, padT + 1);
-    ctx.fillText(fmtTick(yMax / 2), padL - 8, padT + plotH / 4);
-    ctx.fillText('0', padL - 8, zeroY);
-    ctx.fillText('-' + fmtTick(yMax / 2), padL - 8, padT + plotH * 3 / 4);
-    ctx.fillText('-' + fmtTick(yMax), padL - 8, padT + plotH - 1);
-    var xLabels = w < 520 ? ['0', 'T', '2T'] : ['0', 'T/2', 'T', '3T/2', '2T'];
-    var xIdx = w < 520 ? [0, 4, 8] : [0, 2, 4, 6, 8];
-    ctx.textBaseline = 'top';
-    for (i = 0; i < xIdx.length; i++) {
-      var labelX = padL + plotW * xIdx[i] / 8;
-      if (xIdx[i] === 0) { ctx.textAlign = 'left'; }
-      else if (xIdx[i] === 8) { ctx.textAlign = 'right'; }
-      else { ctx.textAlign = 'center'; }
-      ctx.fillStyle = COLORS.axisTextDim;
-      ctx.fillText(xLabels[i], labelX, padT + plotH + 9);
-    }
-
-    // 曲线采样：2 个周期，s ∈ [0, 1]
-    var SAMPLE_COUNT = 420;
-    function sampleAt(s) {
-      var ang = 2 * Math.PI * 2 * s;
-      return {
-        input: A * Math.cos(ang),
-        output: outPeak * Math.cos(ang + phase)
-      };
-    }
-    function tracePath(getter) {
-      ctx.beginPath();
-      for (var j = 0; j <= SAMPLE_COUNT; j++) {
-        var s = j / SAMPLE_COUNT;
-        var x = padL + plotW * s;
-        var y = yMap(getter(sampleAt(s)));
-        if (j === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
-      }
-    }
-
-    // 输出曲线下方淡淡填充
-    ctx.save();
+    // 最新周期标记
+    var markerX = padL + plotW - cellW / 2;
+    ctx.fillStyle = 'rgba(255, 180, 84, 0.75)';
     ctx.beginPath();
-    for (i = 0; i <= SAMPLE_COUNT; i++) {
-      var s0 = i / SAMPLE_COUNT;
-      var x0 = padL + plotW * s0;
-      var yy0 = yMap(sampleAt(s0).output);
-      if (i === 0) { ctx.moveTo(x0, yy0); } else { ctx.lineTo(x0, yy0); }
-    }
-    ctx.lineTo(padL + plotW, zeroY);
-    ctx.lineTo(padL, zeroY);
-    ctx.closePath();
-    var fillGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    fillGrad.addColorStop(0, 'rgba(255, 180, 84, 0.10)');
-    fillGrad.addColorStop(1, 'rgba(255, 180, 84, 0.01)');
-    ctx.fillStyle = fillGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // 输入曲线
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = COLORS.input;
-    ctx.lineWidth = 2;
-    ctx.shadowColor = 'rgba(106, 169, 255, 0.45)';
-    ctx.shadowBlur = 8;
-    tracePath(function (v) { return v.input; });
-    ctx.stroke();
-    ctx.restore();
-
-    // 输出曲线
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = COLORS.output;
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = 'rgba(255, 180, 84, 0.55)';
-    ctx.shadowBlur = 10;
-    tracePath(function (v) { return v.output; });
-    ctx.stroke();
-    ctx.restore();
-
-    // 扫描光标
-    var cx = padL + plotW * cursorPos;
-    var cur = sampleAt(cursorPos);
-    ctx.save();
-    ctx.strokeStyle = 'rgba(238, 246, 255, 0.26)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(cx, padT);
-    ctx.lineTo(cx, padT + plotH);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // 光标顶部的小三角
-    ctx.fillStyle = 'rgba(238, 246, 255, 0.70)';
-    ctx.beginPath();
-    ctx.moveTo(cx - 3.5, padT - 1);
-    ctx.lineTo(cx + 3.5, padT - 1);
-    ctx.lineTo(cx, padT + 4);
+    ctx.moveTo(markerX - 4, padT);
+    ctx.lineTo(markerX + 4, padT);
+    ctx.lineTo(markerX, padT + 5);
     ctx.closePath();
     ctx.fill();
-    // 两个通道上的当前点
-    [{ v: cur.input, c: COLORS.input }, { v: cur.output, c: COLORS.output }].forEach(function (dot) {
-      var dy = yMap(dot.v);
-      ctx.beginPath();
-      ctx.arc(cx, dy, 5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(4, 12, 22, 0.92)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, dy, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = dot.c;
-      ctx.fill();
-    });
-    ctx.restore();
 
-  }
-
-  /* ============================================================
-   *  Bode 图绘制
-   * ============================================================ */
-  function bodeGeometry(w, h) {
-    var padL = w < 520 ? 44 : 56;
-    var padR = 16;
-    var padT = 14;
-    var padB = 28;
-    var innerH = h - padT - padB;
-    var magH = Math.max(80, Math.round((innerH - 56) * 0.58));
-    var magTop = padT + 20;
-    var phaseTop = magTop + magH + 34;
-    var phaseBottom = h - padB;
-    var phaseH = phaseBottom - phaseTop;
-    return {
-      padL: padL, padR: padR, padT: padT, padB: padB,
-      w: w, h: h, plotW: w - padL - padR,
-      magTop: magTop, magH: magH, magBottom: magTop + magH,
-      phaseTop: phaseTop, phaseH: phaseH, phaseBottom: phaseBottom,
-      magTitleY: padT + 11, phaseTitleY: phaseTop - 12,
-      logLo: 0, logHi: Math.log10(F_MAX)
-    };
-  }
-
-  function xOfFreq(f, g) {
-    return g.padL + (Math.log(f) / Math.LN10) / g.logHi * g.plotW;
-  }
-
-  function freqOfX(x, g) {
-    var t = (x - g.padL) / g.plotW;
-    return Math.pow(10, t * g.logHi);
-  }
-
-  function yOfDb(db, g) {
-    return g.magTop + (20 - clamp(db, -60, 20)) / 80 * g.magH;
-  }
-
-  function yOfPhase(deg, g) {
-    return g.phaseTop + (0 - clamp(deg, -180, 0)) / 180 * g.phaseH;
-  }
-
-  function drawBode() {
-    if (!bodeCanvas || !bodeCtx || !current) { return; }
-    var fit = fitCanvas(bodeCanvas, bodeCtx);
-    if (!fit) { return; }
-    var w = fit.w, h = fit.h, ctx = bodeCtx;
-    var g = bodeGeometry(w, h);
-    bodeGeometryCache = g;
-    ctx.clearRect(0, 0, w, h);
-
-    var bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, COLORS.scopeBgTop);
-    bg.addColorStop(1, COLORS.scopeBgBottom);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    var d = current.design;
-    var r = current.response;
-
-    // 小标题
-    ctx.font = '10px "DejaVu Sans Mono", "Consolas", monospace';
-    ctx.textAlign = 'left';
+    // 周期刻度
+    ctx.font = '9px "DejaVu Sans Mono", "Consolas", monospace';
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = COLORS.axisText;
-    ctx.fillText('|H|  / dB', g.padL, g.magTitleY);
-    ctx.fillText('φ  / °', g.padL, g.phaseTitleY);
-
-    // 幅频网格与刻度
-    var magTicks = [20, 0, -20, -40, -60];
-    var j;
-    for (j = 0; j < magTicks.length; j++) {
-      var yy = Math.round(yOfDb(magTicks[j], g)) + 0.5;
-      ctx.strokeStyle = magTicks[j] === 0 ? COLORS.panelGridStrong : COLORS.panelGrid;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(g.padL, yy);
-      ctx.lineTo(g.padL + g.plotW, yy);
-      ctx.stroke();
-      ctx.fillStyle = COLORS.axisTextDim;
-      ctx.font = '10px "DejaVu Sans Mono", "Consolas", monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(magTicks[j] === 0 ? '0' : (magTicks[j] > 0 ? '+' + magTicks[j] : String(magTicks[j]).replace('-', '−')), g.padL - 8, yy);
+    for (i = 0; i < WINDOW; i++) {
+      var label = i === WINDOW - 1 ? '当前' : ('T-' + (WINDOW - 1 - i));
+      ctx.fillStyle = i === WINDOW - 1 ? 'rgba(255, 190, 110, 0.85)' : 'rgba(111, 139, 162, 0.9)';
+      ctx.fillText(label, padL + i * cellW + cellW / 2, h - 8);
     }
 
-    // 相频网格与刻度
-    var phaseTicks = [0, -45, -90, -135, -180];
-    for (j = 0; j < phaseTicks.length; j++) {
-      var py = Math.round(yOfPhase(phaseTicks[j], g)) + 0.5;
-      ctx.strokeStyle = phaseTicks[j] === -90 ? COLORS.panelGridStrong : COLORS.panelGrid;
-      ctx.beginPath();
-      ctx.moveTo(g.padL, py);
-      ctx.lineTo(g.padL + g.plotW, py);
-      ctx.stroke();
-      ctx.fillStyle = COLORS.axisTextDim;
+    // 行波形
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      var centerY = padT + rowH * (r + 0.5);
+      var yHigh = centerY - rowH * 0.25;
+      var yLow = centerY + rowH * 0.25;
+
+      // 行标签
+      ctx.font = '10.5px "DejaVu Sans Mono", "Consolas", monospace';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(phaseTicks[j]).replace('-', '−') + '°', g.padL - 8, py);
-    }
+      ctx.fillStyle = row.color;
+      ctx.fillText(row.label, padL - 9, centerY);
 
-    // 对数频率网格
-    var decades = [1, 10, 100, 1e3, 1e4, 1e5, 1e6];
-    var decadeLabels = ['1', '10', '100', '1k', '10k', '100k', '1M'];
-    ctx.textBaseline = 'top';
-    for (j = 0; j < decades.length; j++) {
-      var dx = Math.round(xOfFreq(decades[j], g)) + 0.5;
-      ctx.strokeStyle = COLORS.panelGrid;
-      ctx.beginPath();
-      ctx.moveTo(dx, g.magTop);
-      ctx.lineTo(dx, g.phaseBottom);
-      ctx.stroke();
-      ctx.fillStyle = COLORS.axisTextDim;
-      ctx.textAlign = j === 0 ? 'left' : 'center';
-      ctx.fillText(decadeLabels[j], dx, g.phaseBottom + 9);
-      // 2..9 的次刻度短线
-      for (var sub = 2; sub <= 9; sub++) {
-        var sx = xOfFreq(sub * decades[j], g);
-        if (sx < g.padL + g.plotW - 1) {
-          ctx.beginPath();
-          ctx.strokeStyle = 'rgba(158, 190, 220, 0.22)';
-          ctx.moveTo(Math.round(sx) + 0.5, g.phaseBottom - 4);
-          ctx.lineTo(Math.round(sx) + 0.5, g.phaseBottom);
-          ctx.stroke();
+      ctx.save();
+      ctx.strokeStyle = row.color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(79, 224, 160, 0.14)';
+      ctx.shadowBlur = 4;
+
+      if (row.kind === 'clk') {
+        ctx.beginPath();
+        ctx.moveTo(padL, yLow);
+        ctx.lineTo(padL, yHigh);
+        for (i = 0; i < WINDOW; i++) {
+          var cx0 = padL + i * cellW;
+          var cx1 = cx0 + cellW;
+          var hi = cx0 + cellW * 0.45;
+          ctx.lineTo(hi, yHigh);
+          ctx.lineTo(hi, yLow);
+          ctx.lineTo(cx1, yLow);
+          if (i < WINDOW - 1) { ctx.lineTo(cx1, yHigh); }
         }
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        for (i = 0; i < WINDOW; i++) {
+          var x0 = padL + i * cellW;
+          var x1 = x0 + cellW;
+          var value = scopeValue(row, m.history[i], chip);
+          var y = value ? yHigh : yLow;
+          if (i === 0) { ctx.moveTo(x0, y); } else { ctx.lineTo(x0, y); }
+          ctx.lineTo(x1, y);
+        }
+        ctx.stroke();
       }
-    }
-    // 采样 Bode 曲线
-    var POINTS = 520;
-    var magPts = [];
-    var phasePts = [];
-    var k;
-    for (k = 0; k <= POINTS; k++) {
-      var f = Math.pow(10, (g.logHi * k) / POINTS);
-      var rr = Model.responseAt(d, f, state.A);
-      var px = g.padL + g.plotW * k / POINTS;
-      magPts.push({ x: px, db: rr.gainDb, rawDb: rr.gainDb });
-      phasePts.push({ x: px, deg: rr.phaseDeg });
-    }
-
-    // 幅频曲线下面积
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(magPts[0].x, g.magBottom);
-    for (k = 0; k < magPts.length; k++) { ctx.lineTo(magPts[k].x, yOfDb(magPts[k].db, g)); }
-    ctx.lineTo(magPts[magPts.length - 1].x, g.magBottom);
-    ctx.closePath();
-    var magFill = ctx.createLinearGradient(0, g.magTop, 0, g.magBottom);
-    magFill.addColorStop(0, 'rgba(255, 180, 84, 0.20)');
-    magFill.addColorStop(1, 'rgba(255, 180, 84, 0.01)');
-    ctx.fillStyle = magFill;
-    ctx.fill();
-    ctx.restore();
-
-    // 当前频率竖线与 f0 标记
-    var x0 = xOfFreq(d.f0, g);
-    if (x0 >= g.padL && x0 <= g.padL + g.plotW) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(238, 246, 255, 0.34)';
-      ctx.setLineDash([3, 4]);
-      ctx.beginPath();
-      ctx.moveTo(x0, g.magTop);
-      ctx.lineTo(x0, g.phaseBottom);
-      ctx.stroke();
-      ctx.restore();
-      // f0 标签
-      ctx.save();
-      ctx.font = '10px "DejaVu Sans Mono", "Consolas", monospace';
-      ctx.fillStyle = 'rgba(238, 246, 255, 0.72)';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      var f0LabelX = clamp(x0, g.padL + 14, g.padL + g.plotW - 14);
-      ctx.fillText('f₀', f0LabelX, g.magTop - 3);
-      ctx.restore();
-    }
-    var xf = xOfFreq(stateF, g);
-    ctx.save();
-    ctx.strokeStyle = 'rgba(124, 183, 255, 0.56)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(xf, g.magTop);
-    ctx.lineTo(xf, g.phaseBottom);
-    ctx.stroke();
-    ctx.restore();
-
-    // 幅频曲线
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = COLORS.output;
-    ctx.lineWidth = 2.3;
-    ctx.shadowColor = 'rgba(255, 180, 84, 0.45)';
-    ctx.shadowBlur = 9;
-    ctx.beginPath();
-    for (k = 0; k < magPts.length; k++) {
-      var mx = magPts[k].x;
-      var my = yOfDb(magPts[k].db, g);
-      if (k === 0) { ctx.moveTo(mx, my); } else { ctx.lineTo(mx, my); }
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // 相频曲线
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = COLORS.phase;
-    ctx.lineWidth = 2;
-    ctx.shadowColor = 'rgba(95, 224, 211, 0.35)';
-    ctx.shadowBlur = 7;
-    ctx.beginPath();
-    for (k = 0; k < phasePts.length; k++) {
-      var qx = phasePts[k].x;
-      var qy = yOfPhase(phasePts[k].deg, g);
-      if (k === 0) { ctx.moveTo(qx, qy); } else { ctx.lineTo(qx, qy); }
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // 当前工作点
-    drawBodeMarker(ctx, g, xf, r.gainDb, r.phaseDeg, COLORS.current);
-
-    // 悬停游标与提示
-    if (bodeHover) {
-      var hx = xOfFreq(bodeHover.f, g);
-      var hr = Model.responseAt(d, bodeHover.f, state.A);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 226, 184, 0.7)';
-      ctx.setLineDash([2, 3]);
-      ctx.beginPath();
-      ctx.moveTo(hx, g.magTop);
-      ctx.lineTo(hx, g.phaseBottom);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      drawBodeMarker(ctx, g, hx, hr.gainDb, hr.phaseDeg, COLORS.hover);
-      drawBodeTooltip(ctx, g, hx, bodeHover, hr);
       ctx.restore();
     }
   }
 
-  function drawBodeMarker(ctx, g, x, gainDb, phaseDeg, color) {
-    var my = yOfDb(gainDb, g);
-    var py = yOfPhase(phaseDeg, g);
-    [my, py].forEach(function (y) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(5, 14, 25, 0.92)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.restore();
+  function scheduleDraw() {
+    if (resizeScheduled) { return; }
+    resizeScheduled = true;
+    window.requestAnimationFrame(function () {
+      resizeScheduled = false;
+      drawScope();
     });
-  }
-
-  function drawBodeTooltip(ctx, g, x, hover, hr) {
-    var lines = [
-      'f = ' + fmtFreq(hover.f),
-      '|H| = ' + fmtDb(hr.gainDb, 2) + '  ×' + sig(hr.mag, 4),
-      'φ = ' + fmtPhase(hr.phaseDeg, 1)
-    ];
-    ctx.save();
-    ctx.font = '11px "DejaVu Sans Mono", "Consolas", monospace';
-    var boxW = 0;
-    lines.forEach(function (line) { boxW = Math.max(boxW, ctx.measureText(line).width); });
-    boxW += 20;
-    var boxH = lines.length * 17 + 14;
-    var bx = x + 14;
-    if (bx + boxW > g.padL + g.plotW - 4) { bx = x - boxW - 14; }
-    bx = clamp(bx, g.padL + 4, g.padL + g.plotW - boxW - 4);
-    var by = g.magTop + 10;
-    roundedRect(ctx, bx, by, boxW, boxH, 8);
-    ctx.fillStyle = 'rgba(5, 14, 25, 0.94)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 226, 184, 0.34)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    for (var i = 0; i < lines.length; i++) {
-      ctx.fillStyle = i === 0 ? COLORS.hover : COLORS.white;
-      ctx.fillText(lines[i], bx + 10, by + 9 + i * 17);
-    }
-    ctx.restore();
   }
 
   /* ============================================================
-   *  CSV 导出
+   *  输出与全局刷新
    * ============================================================ */
-  function csvCell(v) {
-    var s = String(v);
-    return '"' + s.replace(/"/g, '""') + '"';
+  function refresh() {
+    renderPanel161(els.panel161, state.chips['161']);
+    renderPanel194(els.panel194, state.chips['194']);
+    renderHero();
+    renderObservation();
+    renderFunctionTables();
+    drawScope();
   }
 
-  function exportCsv() {
-    var d = current.design;
-    var stamp = new Date();
-    function pad2(n) { return n < 10 ? '0' + n : String(n); }
-    var stampText = stamp.getFullYear() + pad2(stamp.getMonth() + 1) + pad2(stamp.getDate()) + '_' +
-      pad2(stamp.getHours()) + pad2(stamp.getMinutes()) + pad2(stamp.getSeconds());
-    var lines = [];
-    lines.push([csvCell('SK·LAB 调参测试记录'), csvCell('Sallen-Key 二阶有源低通滤波器')].join(','));
-    lines.push([csvCell('生成时间'), csvCell(stamp.toLocaleString('zh-CN'))].join(','));
-    lines.push([csvCell('R (Ω)'), csvCell('C (F)'), csvCell('K'), csvCell('A (Vp)'), csvCell('f0 (Hz)'), csvCell('f-3dB (Hz)'), csvCell('Q')].join(','));
-    lines.push([d.R, d.C, d.K, state.A, d.f0, d.f3, d.q].join(','));
-    lines.push('');
-    lines.push(['f/f0', 'f (Hz)', 'Input Vpp (V)', 'Output Vpp (V)', 'Gain (dB)', 'Gain relative to passband (dB)', 'Phase (deg)', 'Region'].map(csvCell).join(','));
-    TEST_POINTS.forEach(function (m) {
-      var f = d.f0 * m;
-      var r = Model.responseAt(d, f, state.A);
-      lines.push([m, f.toFixed(6), r.inVpp.toFixed(8), r.outVpp.toFixed(8), r.gainDb.toFixed(6), r.relativeDb.toFixed(6), r.phaseDeg.toFixed(6), regionFor(r.u).label].map(csvCell).join(','));
+  /* ============================================================
+   *  用户操作
+   * ============================================================ */
+  function switchChip(chip) {
+    if (!state.chips[chip]) { return; }
+    state.activeChip = chip;
+    forEachNode(document.querySelectorAll('[data-chip-tab]'), function (btn) {
+      var active = btn.getAttribute('data-chip-tab') === chip;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.setAttribute('tabindex', active ? '0' : '-1');
     });
-    var csv = '\uFEFF' + lines.join('\r\n');
-    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'SK-LAB_调参测试_' + stampText + '.csv';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    window.setTimeout(function () {
-      try { document.body.removeChild(a); } catch (e) {}
-      URL.revokeObjectURL(url);
-    }, 800);
-    var btn = els.btnExportCsv;
-    if (btn) {
-      var label = btn.querySelector('.btn-label');
-      if (label) {
-        var old = label.textContent;
-        label.textContent = '已导出 CSV';
-        window.setTimeout(function () { label.textContent = old; }, 1800);
+    forEachNode(document.querySelectorAll('[data-chip-panel]'), function (panel) {
+      var active = panel.getAttribute('data-chip-panel') === chip;
+      panel.hidden = !active;
+      panel.classList.toggle('is-active', active);
+    });
+    refresh();
+  }
+
+  function setClockMode(m, mode) {
+    if (m.clock.mode === mode) { return; }
+    m.clock.mode = mode;
+    if (mode === 'auto') {
+      m.clock.running = true;
+      m.clock.phase = 0;
+    } else {
+      m.clock.running = false;
+    }
+  }
+
+  function applyPreset(m, name) {
+    var clk = m.clock;
+    clk.mode = 'manual';
+    clk.running = false;
+    clk.phase = 0;
+    if (m.id === '161') {
+      if (name === 'clear') {
+        m.inputs.clr = 0;
+        m.inputs.load = 1;
+        m.inputs.enp = 1;
+        m.inputs.ent = 1;
+      } else if (name === 'load1010') {
+        m.inputs.clr = 1;
+        m.inputs.load = 0;
+        m.inputs.enp = 1;
+        m.inputs.ent = 1;
+        m.inputs.d = 10;
+      } else if (name === 'count') {
+        m.inputs.clr = 1;
+        m.inputs.load = 1;
+        m.inputs.enp = 1;
+        m.inputs.ent = 1;
+        clk.mode = 'auto';
+        clk.running = true;
+      } else if (name === 'hold') {
+        m.inputs.clr = 1;
+        m.inputs.load = 1;
+        m.inputs.enp = 0;
+        m.inputs.ent = 1;
       }
+      applyAsyncEffects(m);
+    } else {
+      if (name === 'clear') {
+        m.inputs.clr = 0;
+        m.inputs.s1 = 0;
+        m.inputs.s0 = 0;
+      } else if (name === 'load1010') {
+        m.inputs.clr = 1;
+        m.inputs.s1 = 1;
+        m.inputs.s0 = 1;
+        m.inputs.a = 1;
+        m.inputs.b = 0;
+        m.inputs.c = 1;
+        m.inputs.d = 0;
+      } else if (name === 'right') {
+        m.inputs.clr = 1;
+        m.inputs.s1 = 0;
+        m.inputs.s0 = 1;
+        m.inputs.sr = 1;
+        m.inputs.sl = 0;
+      } else if (name === 'left') {
+        m.inputs.clr = 1;
+        m.inputs.s1 = 1;
+        m.inputs.s0 = 0;
+        m.inputs.sl = 1;
+        m.inputs.sr = 0;
+      } else if (name === 'hold') {
+        m.inputs.clr = 1;
+        m.inputs.s1 = 0;
+        m.inputs.s0 = 0;
+      }
+      applyAsyncEffects(m);
+    }
+  }
+
+  function handlePanelClick(panel, target) {
+    var chip = panel.getAttribute('data-chip-panel');
+    var m = state.chips[chip];
+    if (!m) { return; }
+
+    var presetEl = target.closest('button[data-preset]');
+    if (presetEl) {
+      applyPreset(m, presetEl.getAttribute('data-preset'));
+      refresh();
+      return;
+    }
+
+    var actionEl = target.closest('button[data-action]');
+    if (actionEl) {
+      var action = actionEl.getAttribute('data-action');
+      if (action === 'reset') {
+        resetChip(chip);
+      } else if (action === 'step') {
+        triggerEdge(m);
+        if (m.clock.mode === 'auto') { m.clock.phase = 0; }
+      } else if (action === 'run') {
+        m.clock.running = !m.clock.running;
+        if (m.clock.running) { m.clock.phase = 0; }
+      }
+      refresh();
+      return;
+    }
+
+    var clockModeEl = target.closest('button[data-clock-mode]');
+    if (clockModeEl) {
+      setClockMode(m, clockModeEl.getAttribute('data-clock-mode'));
+      refresh();
+      return;
+    }
+
+    var signalEl = target.closest('button[data-signal]');
+    if (signalEl) {
+      var sig = signalEl.getAttribute('data-signal');
+      if (sig === 'clr' || (m.id === '161' && (sig === 'load' || sig === 'enp' || sig === 'ent'))) {
+        m.inputs[sig] = m.inputs[sig] ? 0 : 1;
+        applyAsyncEffects(m);
+      }
+      refresh();
+      return;
+    }
+
+    var bitEl = target.closest('button[data-bit]');
+    if (bitEl) {
+      var key = bitEl.getAttribute('data-bit');
+      if (m.id === '161' && Object.prototype.hasOwnProperty.call(BIT_INDEX_161, key)) {
+        m.inputs.d ^= (1 << BIT_INDEX_161[key]);
+      } else if (m.id === '194' && (key === 'a' || key === 'b' || key === 'c' || key === 'd' || key === 'sr' || key === 'sl')) {
+        m.inputs[key] = m.inputs[key] ? 0 : 1;
+      }
+      refresh();
+      return;
+    }
+
+    var modeEl = target.closest('button[data-mode]');
+    if (modeEl && m.id === '194') {
+      var mode = parseInt(modeEl.getAttribute('data-mode'), 10);
+      m.inputs.s1 = (mode >> 1) & 1;
+      m.inputs.s0 = mode & 1;
+      refresh();
     }
   }
 
   /* ============================================================
-   *  Tabs（实验档案）
+   *  自动时钟
    * ============================================================ */
-  function selectTab(tabName, focus, ensureVisible) {
-    els.tabButtons.forEach(function (btn) {
-      var active = btn.getAttribute('data-report-tab') === tabName;
+  function tick(now) {
+    var m = state.chips[state.activeChip];
+    if (m && m.clock.mode === 'auto' && m.clock.running) {
+      var dt = lastFrameTs ? Math.min(0.1, Math.max(0, (now - lastFrameTs) / 1000)) : 0;
+      m.clock.phase += dt;
+      var period = 1 / m.clock.freq;
+      var changed = false;
+      while (m.clock.phase >= period) {
+        m.clock.phase -= period;
+        triggerEdge(m);
+        changed = true;
+      }
+      if (changed) { refresh(); }
+    }
+    lastFrameTs = now;
+    window.requestAnimationFrame(tick);
+  }
+
+  /* ============================================================
+   *  页签（实验档案）
+   * ============================================================ */
+  function selectReportTab(name, focus, ensureVisible) {
+    var buttons = els.reportTabs;
+    if (!buttons) { return; }
+    forEachNode(buttons, function (btn) {
+      var active = btn.getAttribute('data-report-tab') === name;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
       btn.setAttribute('tabindex', active ? '0' : '-1');
       if (active && focus) { btn.focus(); }
     });
-    els.tabPanels.forEach(function (panel) {
-      var active = panel.getAttribute('data-report-panel') === tabName;
-      panel.hidden = !active;
+    forEachNode(document.querySelectorAll('[data-report-panel]'), function (panel) {
+      panel.hidden = panel.getAttribute('data-report-panel') !== name;
     });
-    if (ensureVisible && els.reportTabs) {
-      var selected = els.tabButtons.filter(function (btn) {
-        return btn.getAttribute('data-report-tab') === tabName;
-      })[0];
+    if (ensureVisible) {
+      var selected = null;
+      for (var i = 0; i < buttons.length; i++) {
+        if (buttons[i].getAttribute('data-report-tab') === name) { selected = buttons[i]; break; }
+      }
       if (selected) {
-        var box = els.reportTabs.getBoundingClientRect();
+        var box = els.reportTabBox.getBoundingClientRect();
         var item = selected.getBoundingClientRect();
         if (item.left < box.left || item.right > box.right) {
           var delta = (item.left - box.left) - (box.width - item.width) / 2;
           try {
-            els.reportTabs.scrollTo({ left: els.reportTabs.scrollLeft + delta, behavior: prefersReduced ? 'auto' : 'smooth' });
+            els.reportTabBox.scrollTo({ left: els.reportTabBox.scrollLeft + delta, behavior: prefersReduced ? 'auto' : 'smooth' });
           } catch (err) {
-            els.reportTabs.scrollLeft += delta;
+            els.reportTabBox.scrollLeft += delta;
           }
         }
       }
     }
   }
 
-  function initTabs() {
-    if (!els.tabButtons.length) { return; }
-    els.tabButtons.forEach(function (btn) {
+  function initReportTabs() {
+    els.reportTabs = Array.prototype.slice.call(document.querySelectorAll('[data-report-tab]'));
+    els.reportTabBox = $('reportTabs');
+    if (!els.reportTabs.length) { return; }
+    els.reportTabs.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        selectTab(btn.getAttribute('data-report-tab'), false, true);
+        selectReportTab(btn.getAttribute('data-report-tab'), false, true);
       });
       btn.addEventListener('keydown', function (event) {
-        var index = els.tabButtons.indexOf(btn);
+        var idx = els.reportTabs.indexOf(btn);
         var next = null;
-        if (event.key === 'ArrowRight') { next = (index + 1) % els.tabButtons.length; }
-        else if (event.key === 'ArrowLeft') { next = (index - 1 + els.tabButtons.length) % els.tabButtons.length; }
+        if (event.key === 'ArrowRight') { next = (idx + 1) % els.reportTabs.length; }
+        else if (event.key === 'ArrowLeft') { next = (idx - 1 + els.reportTabs.length) % els.reportTabs.length; }
         else if (event.key === 'Home') { next = 0; }
-        else if (event.key === 'End') { next = els.tabButtons.length - 1; }
+        else if (event.key === 'End') { next = els.reportTabs.length - 1; }
         if (next !== null) {
           event.preventDefault();
-          selectTab(els.tabButtons[next].getAttribute('data-report-tab'), true, true);
+          selectReportTab(els.reportTabs[next].getAttribute('data-report-tab'), true, true);
         }
       });
     });
@@ -1139,200 +982,111 @@
     if (window.location.hash && /^#report-/.test(window.location.hash)) {
       initial = window.location.hash.replace('#report-', '');
     }
-    if (els.tabButtons.some(function (b) { return b.getAttribute('data-report-tab') === initial; })) {
-      selectTab(initial, false);
+    if (els.reportTabs.some(function (b) { return b.getAttribute('data-report-tab') === initial; })) {
+      selectReportTab(initial, false, false);
     } else {
-      selectTab('tools', false);
+      selectReportTab('tools', false, false);
     }
   }
 
   /* ============================================================
-   *  运行 / 暂停
+   *  初始化与事件绑定
    * ============================================================ */
-  function syncRunUi() {
-    if (els.scopeState) { els.scopeState.textContent = running ? 'RUN' : 'HOLD'; }
-    if (els.scopeScreen) { els.scopeScreen.classList.toggle('is-paused', !running); }
-    if (els.btnRun) {
-      els.btnRun.classList.toggle('is-paused', !running);
-      els.btnRun.setAttribute('aria-label', running ? '暂停波形扫描' : '继续波形扫描');
-    }
-    if (els.btnRunLabel) { els.btnRunLabel.textContent = running ? '暂停扫描' : '继续扫描'; }
-  }
-
-  function tick(ts) {
-    if (running) {
-      if (!lastFrameTs) { lastFrameTs = ts; }
-      var dt = Math.min(0.1, Math.max(0, (ts - lastFrameTs) / 1000));
-      cursorPos = (cursorPos + dt * 0.23) % 1;
-      drawScope();
-    }
-    lastFrameTs = ts;
-    window.requestAnimationFrame(tick);
-  }
-
-  /* ============================================================
-   *  事件绑定与尺寸响应
-   * ============================================================ */
-  function bindSliders() {
-    if (els.ctrlF) {
-      els.ctrlF.addEventListener('input', function () {
-        stateF = sliderToFreq(Number(els.ctrlF.value));
-        updateAll();
-      });
-    }
-    if (els.ctrlA) {
-      els.ctrlA.addEventListener('input', function () {
-        state.A = Number(els.ctrlA.value);
-        updateAll();
-      });
-    }
-    if (els.ctrlR) {
-      els.ctrlR.addEventListener('input', function () {
-        state.R = R_VALUES[clamp(parseInt(els.ctrlR.value, 10) || 0, 0, R_VALUES.length - 1)];
-        updateAll();
-      });
-    }
-    if (els.ctrlC) {
-      els.ctrlC.addEventListener('input', function () {
-        state.C = C_VALUES[clamp(parseInt(els.ctrlC.value, 10) || 0, 0, C_VALUES.length - 1)];
-        updateAll();
-      });
-    }
-    if (els.ctrlK) {
-      els.ctrlK.addEventListener('input', function () {
-        state.K = Number(els.ctrlK.value);
-        updateAll();
-      });
-    }
-  }
-
-  function bindButtons() {
-    if (els.btnReset) {
-      els.btnReset.addEventListener('click', function () {
-        resetState();
-        updateAll();
-      });
-    }
-    els.presetBtns.forEach(function (btn) {
+  function initChipTabs() {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-chip-tab]'));
+    tabs.forEach(function (btn, idx) {
       btn.addEventListener('click', function () {
-        setGain(parseFloat(btn.getAttribute('data-preset')));
+        switchChip(btn.getAttribute('data-chip-tab'));
       });
-    });
-    els.freqJumpBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var mode = btn.getAttribute('data-freq-mode');
-        var design = current.design;
-        if (mode === '0.1f0') { setFrequency(design.f0 * 0.1); }
-        else if (mode === 'f0') { setFrequency(design.f0); }
-        else if (mode === 'f3') { setFrequency(design.f3); }
-        else if (mode === '10f0') { setFrequency(design.f0 * 10); }
-      });
-    });
-    if (els.btnRun) {
-      els.btnRun.addEventListener('click', function () {
-        running = !running;
-        lastFrameTs = 0;
-        syncRunUi();
-        drawScope();
-      });
-    }
-    if (els.btnExportCsv) {
-      els.btnExportCsv.addEventListener('click', exportCsv);
-    }
-    if (els.testTableBody) {
-      var activateRow = function (row) {
-        if (!row || !row.getAttribute) { return; }
-        var f = parseFloat(row.getAttribute('data-freq'));
-        if (isFinite(f)) { setFrequency(f); }
-      };
-      els.testTableBody.addEventListener('click', function (event) {
-        var row = event.target.closest ? event.target.closest('tr.test-row') : null;
-        activateRow(row);
-      });
-      els.testTableBody.addEventListener('keydown', function (event) {
-        if (event.key !== 'Enter' && event.key !== ' ') { return; }
-        var row = event.target.closest ? event.target.closest('tr.test-row') : null;
-        if (row) {
+      btn.addEventListener('keydown', function (event) {
+        var next = null;
+        if (event.key === 'ArrowRight') { next = (idx + 1) % tabs.length; }
+        else if (event.key === 'ArrowLeft') { next = (idx - 1 + tabs.length) % tabs.length; }
+        else if (event.key === 'Home') { next = 0; }
+        else if (event.key === 'End') { next = tabs.length - 1; }
+        if (next !== null) {
           event.preventDefault();
-          activateRow(row);
+          switchChip(tabs[next].getAttribute('data-chip-tab'));
+          tabs[next].focus();
         }
       });
-    }
-  }
-
-  function bindBodeHover() {
-    if (!bodeCanvas) { return; }
-    function updateHover(event) {
-      var rect = bodeCanvas.getBoundingClientRect();
-      var x = event.clientX - rect.left;
-      var y = event.clientY - rect.top;
-      var g = bodeGeometryCache || bodeGeometry(rect.width, rect.height);
-      if (x < g.padL || x > g.padL + g.plotW || y < g.magTop || y > g.phaseBottom) {
-        if (bodeHover) { bodeHover = null; drawBode(); }
-        return;
-      }
-      bodeHover = { f: clamp(freqOfX(x, g), F_MIN, F_MAX), x: x, y: y };
-      drawBode();
-    }
-    bodeCanvas.addEventListener('pointermove', updateHover);
-    bodeCanvas.addEventListener('pointerdown', function (event) {
-      updateHover(event);
-    });
-    bodeCanvas.addEventListener('pointerleave', function () {
-      if (bodeHover) { bodeHover = null; drawBode(); }
-    });
-    bodeCanvas.addEventListener('pointercancel', function () {
-      if (bodeHover) { bodeHover = null; drawBode(); }
     });
   }
 
-  function scheduleRedraw() {
-    if (resizeScheduled) { return; }
-    resizeScheduled = true;
-    window.requestAnimationFrame(function () {
-      resizeScheduled = false;
-      drawScope();
-      drawBode();
-    });
-  }
-
-  function setupResize() {
-    window.addEventListener('resize', scheduleRedraw);
+  function initResize() {
+    window.addEventListener('resize', scheduleDraw);
     if (typeof ResizeObserver !== 'undefined') {
-      var ro = new ResizeObserver(scheduleRedraw);
-      var scopeWrap = scopeCanvas ? scopeCanvas.parentElement : null;
-      var bodeWrap = bodeCanvas ? bodeCanvas.parentElement : null;
-      if (scopeWrap) { ro.observe(scopeWrap); }
-      if (bodeWrap) { ro.observe(bodeWrap); }
+      var wrap = scopeCanvas ? scopeCanvas.parentElement : null;
+      if (wrap) {
+        var ro = new ResizeObserver(scheduleDraw);
+        ro.observe(wrap);
+      }
     }
   }
 
-  /* ============================================================
-   *  初始化
-   * ============================================================ */
   function init() {
-    cacheDom();
-    scopeCanvas = els.scopeCanvas;
-    bodeCanvas = els.bodeCanvas;
-    scopeCtx = scopeCanvas ? scopeCanvas.getContext('2d') : null;
-    bodeCtx = bodeCanvas ? bodeCanvas.getContext('2d') : null;
-
-    // 滑块范围同步（确保与数据表一致）
-    if (els.ctrlR) { els.ctrlR.min = '0'; els.ctrlR.max = String(R_VALUES.length - 1); els.ctrlR.step = '1'; }
-    if (els.ctrlC) { els.ctrlC.min = '0'; els.ctrlC.max = String(C_VALUES.length - 1); els.ctrlC.step = '1'; }
+    els.panel161 = $('panel161');
+    els.panel194 = $('panel194');
+    els.heroChipTag = $('heroChipTag');
+    els.heroClock = $('heroClock');
+    els.heroValueLabel = $('heroValueLabel');
+    els.heroValue = $('heroValue');
+    els.heroValueSub = $('heroValueSub');
+    els.heroAuxLabel = $('heroAuxLabel');
+    els.heroAuxValue = $('heroAuxValue');
+    els.heroNext = $('heroNext');
+    els.obsChipBadge = $('obsChipBadge');
+    els.obsExtra161 = $('obsExtra161');
+    els.obsExtra194 = $('obsExtra194');
+    els.obsValueBig = $('obsValueBig');
+    els.obsValueSub = $('obsValueSub');
+    els.obsAuxLabel = $('obsAuxLabel');
+    els.obsAuxValue = $('obsAuxValue');
+    els.obsAuxLamp = $('obsAuxLamp');
+    els.obsNextText = $('obsNextText');
+    els.obsModeLabel = $('obsModeLabel');
+    els.obsModeCode = $('obsModeCode');
+    els.scopeSub = $('scopeSub');
+    els.scopeMode = $('scopeMode');
+    els.scopeFoot = $('scopeFoot');
+    els.scopeCanvas = $('scopeCanvas');
+    els.stateStrip161Now = $('stateStrip161Now');
+    els.stateStrip161Note = $('stateStrip161Note');
+    els.fn194Status = $('fn194Status');
 
     prefersReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    running = !prefersReduced;
 
-    resetState();
-    bindSliders();
-    bindButtons();
-    initTabs();
-    bindBodeHover();
-    setupResize();
-    syncRunUi();
-    updateAll();
+    state.chips['161'] = make161();
+    state.chips['194'] = make194();
+    buildStateStrip();
+    setupScope();
+    initChipTabs();
+    initReportTabs();
+    initResize();
 
+    document.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!(target instanceof Element)) { return; }
+      var panel = target.closest('[data-chip-panel]');
+      if (!panel) { return; }
+      handlePanelClick(panel, target);
+    });
+
+    document.addEventListener('input', function (event) {
+      var target = event.target;
+      if (!(target instanceof Element) || !target.matches('[data-clock-freq]')) { return; }
+      var panel = target.closest('[data-chip-panel]');
+      if (!panel) { return; }
+      var m = state.chips[panel.getAttribute('data-chip-panel')];
+      if (!m) { return; }
+      var value = parseFloat(target.value);
+      if (!isFinite(value)) { return; }
+      m.clock.freq = clamp(value, FREQ_MIN, FREQ_MAX);
+      m.clock.phase = 0;
+      refresh();
+    });
+
+    refresh();
     window.requestAnimationFrame(tick);
   }
 
